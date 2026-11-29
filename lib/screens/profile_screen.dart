@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'login_screen.dart';
 import 'edit_report_screen.dart';
+import 'chat_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -198,7 +199,19 @@ appBar: AppBar(title: const Text('Profile')),
                   leading: Icon(rejected ? Icons.error_outline : Icons.inventory_2_outlined,
                     color: rejected ? Colors.orangeAccent : const Color(0xFF7C6AFF)),
                   title: Text(report['item_name'] ?? 'Found item', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text(rejected && note.isNotEmpty ? 'Rejected: $note' : 'Status: $status'),
+                  isThreeLine: true,
+                  subtitle: Text('${rejected && note.isNotEmpty ? 'Rejected: $note' : 'Status: $status'}\nTap to message OSAS'),
+                  onTap: () {
+                    final userId = Supabase.instance.client.auth.currentUser?.id;
+                    if (userId == null) return;
+                    Navigator.push(context, MaterialPageRoute(
+                      builder: (_) => ChatScreen(
+                        itemId: report['id'].toString(),
+                        receiverId: userId,
+                        chatTitle: 'Message OSAS — ${report['item_name'] ?? 'Report'}',
+                      ),
+                    ));
+                  },
                   trailing: rejected
                       ? TextButton(
                           onPressed: () async {

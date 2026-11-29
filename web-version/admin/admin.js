@@ -1,4 +1,5 @@
 import { supabase } from '../backend.js';
+import { openChatDialog } from '../chat-ui.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -35,22 +36,23 @@ async function verifyAndEnter(session) {
 function setActiveView(view) {
   currentView = view;
   $$('.admin-nav,.admin-mobile-nav button').forEach(button => button.classList.toggle('active',button.dataset.view === view));
-  $('#admin-page-title').textContent = ({dashboard:'Dashboard',reports:'Report approvals',users:'Manage users'})[view];
+  $('#admin-page-title').textContent = ({dashboard:'Dashboard',reports:'Report approvals',users:'Manage users',messages:'Messages'})[view];
 }
 
 async function fetchAdminData() {
-  const [profilesResult,reportsResult,claimsResult] = await Promise.all([
+  const [profilesResult,reportsResult,claimsResult,messagesResult] = await Promise.all([
     supabase.from('profiles').select('id,email,full_name,role,account_status,created_at').order('created_at',{ascending:false}),
     supabase.from('reports').select('*').order('created_at',{ascending:false}),
     supabase.from('claims').select('id,report_id,status').eq('status','pending'),
+    supabase.from('messages').select('id,item_id,sender_id,receiver_id,content,created_at').not('item_id','is',null).order('created_at',{ascending:false}).limit(500),
   ]);
-  const error = profilesResult.error || reportsResult.error || claimsResult.error;
+  const error = profilesResult.error || reportsResult.error || claimsResult.error || messagesResult.error;
   if (error) throw error;
   profilesCache = profilesResult.data || [];
   reportCache = reportsResult.data || [];
   const claimIds = new Set((claimsResult.data || []).map(claim => String(claim.report_id)));
   const reviewQueue = reportCache.filter(report => report.status === 'pending_review' && !claimIds.has(String(report.id)));
-  return {profiles:profilesCache,reports:reportCache,reviewQueue,claims:claimIds};
+  return {profiles:profilesCache,reports:reportCache,reviewQueue,claims:claimIds,messages:messagesResult.data || []};
 }
 
 async function renderView(view) {
@@ -62,6 +64,7 @@ async function renderView(view) {
     if (view === 'dashboard') renderDashboard(data);
     else if (view === 'reports') renderReports(data.reviewQueue,data.profiles);
     else if (view === 'users') renderUsers(data.profiles);
+    else if (view === 'messages') renderMessages(data.messages,data.profiles,data.reports);
   } catch (error) {
     console.error('Admin data load failed:',error);
     content.innerHTML = `<div class="admin-empty">Could not load admin data.<br /><small>${esc(error.message)}</small></div>`;
@@ -99,6 +102,38 @@ function bindReportActions(root) {
   $$('[data-reject]',root).forEach(button => button.addEventListener('click',() => {
     pendingRejectId = button.dataset.reject; $('#reject-form').reset(); $('#reject-dialog').showModal();
   }));
+  $$('.admin-report-card',root).forEach(card => {
+    const reportId = card.querySelector('[data-approve],[data-reject]')?.dataset.approve || card.querySelector('[data-reject]')?.dataset.reject;
+    const report = reportCache.find(item => String(item.id) === String(reportId));
+    if (!report?.reporter_id) return;
+    const actions = $('.admin-report-actions',card);
+    if (!actions) return;
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'message-reporter-button'; button.textContent = 'Message reporter';
+    button.addEventListener('click',() => openChatDialog({supabase,itemId:report.id,currentUserId:adminUser.id,peerUserId:report.reporter_id,title:`Message ${report.item_name || 'reporter'}`,adminMode:true}));
+    actions.append(button);
+  });
+}
+
+function renderMessages(messages,profiles,reports) {
+  const threads = new Map();
+  for (const message of messages) {
+    const peerId = message.sender_id === adminUser.id ? message.receiver_id : message.sender_id;
+    if (!peerId || !message.item_id) continue;
+    const key = `${message.item_id}:${peerId}`;
+    if (!threads.has(key)) threads.set(key,{itemId:message.item_id,peerId,last:message});
+  }
+  const rows = [...threads.values()].map(thread => {
+    const person = profiles.find(profile => profile.id === thread.peerId);
+    const report = reports.find(item => String(item.id) === String(thread.itemId));
+    return {...thread,name:person?.full_name || person?.email || 'User',itemName:report?.item_name || `Report #${thread.itemId}`};
+  });
+  const content = $('#admin-content');
+  content.innerHTML = `<div class="admin-page-heading"><div><h1>Messages</h1><p>Reply to user questions about their reports.</p></div></div><div class="admin-message-list">${rows.length ? rows.map(thread => `<button type="button" class="admin-message-row" data-chat-report="${esc(thread.itemId)}" data-chat-user="${esc(thread.peerId)}"><span><strong>${esc(thread.name)} · ${esc(thread.itemName)}</strong><p>${esc(thread.last.content)}</p></span><small>${esc(new Date(thread.last.created_at).toLocaleString())}</small></button>`).join('') : '<div class="surface-card admin-empty">No report messages yet. Open a report and choose “Message reporter” to start a conversation.</div>'}</div>`;
+  $$('[data-chat-report]',content).forEach(button => {
+    const thread = rows.find(row => String(row.itemId) === button.dataset.chatReport && row.peerId === button.dataset.chatUser);
+    button.addEventListener('click',() => openChatDialog({supabase,itemId:button.dataset.chatReport,currentUserId:adminUser.id,peerUserId:button.dataset.chatUser,title:`Message ${thread?.name || 'user'}`,adminMode:true}));
+  });
 }
 
 async function approveReport(id,button) {

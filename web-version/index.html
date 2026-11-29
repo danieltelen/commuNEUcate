@@ -22,10 +22,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./styles.css?v=5" />
-    <link rel="stylesheet" href="./public.css?v=5" />
-    <link rel="stylesheet" href="./auth.css?v=5" />
-    <link rel="stylesheet" href="./enhancements.css?v=5" />
+    <link rel="stylesheet" href="./styles.css?v=6" />
+    <link rel="stylesheet" href="./public.css?v=6" />
+    <link rel="stylesheet" href="./auth.css?v=6" />
+    <link rel="stylesheet" href="./enhancements.css?v=6" />
   </head>
   <body class="public-body">
     <header class="public-header">
@@ -103,6 +103,13 @@
       </div>
     </dialog>
 
+    <dialog id="report-success-dialog" class="report-success-dialog" aria-labelledby="report-success-title">
+      <span class="section-kicker">NEXT STEP</span>
+      <h2 id="report-success-title">Report submitted</h2>
+      <p>Please bring the item to the Office of Student Affairs and Services (OSAS) so staff can verify it. Your report will be reviewed before it appears on the public board.</p>
+      <div class="report-success-actions"><button type="button" class="secondary-button" id="report-success-close">Done</button><button type="button" class="primary-button" id="report-success-reports">View My Reports</button></div>
+    </dialog>
+
     <dialog id="auth-dialog" class="auth-dialog">
       <form method="dialog" class="auth-close"><button aria-label="Close">&#215;</button></form>
       <div class="auth-content">
@@ -130,7 +137,7 @@
       </div>
     </dialog>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="./theme.js?v=5"></script>
-    <script type="module" src="./app.js?v=5"></script>
+    <script type="module" src="./theme.js?v=6"></script>
+    <script type="module" src="./app.js?v=6"></script>
   </body>
 </html>

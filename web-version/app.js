@@ -1,4 +1,5 @@
 import { supabase } from './backend.js';
+import { openChatDialog } from './chat-ui.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -337,6 +338,7 @@ async function submitUserReport(event) {
       toast('Report submitted for review.');
     }
     await renderMyReports();
+    $('#report-success-dialog').showModal();
   } catch (error) {
     console.error('Report submission failed:', error);
     message.textContent = error.message || 'Could not submit this report. Please try again.';
@@ -359,12 +361,15 @@ async function renderMyReports() {
     const status = String(report.status || 'pending_review').replaceAll('_',' ');
     const rejected = report.status === 'rejected';
     const pending = report.status === 'pending_review';
-    return `<article class="my-report-card surface-card">${report.image_url ? `<img src="${esc(report.image_url)}" alt="${esc(report.item_name)}" />` : `<div class="my-report-placeholder">${glyph[report.category] || glyph.Others}</div>`}<div class="my-report-info"><div class="report-status ${rejected?'rejected':pending?'pending':''}">${esc(status)}</div><h3>${esc(report.item_name)}</h3><p>${esc(report.location_found || '')}</p>${rejected && report.review_note ? `<div class="review-note compact"><strong>Admin feedback</strong><p>${esc(report.review_note)}</p></div>` : ''}</div>${rejected ? `<button class="secondary-button resubmit-button" data-resubmit="${esc(report.id)}">Update &amp; resubmit</button>` : ''}</article>`;
+    return `<article class="my-report-card surface-card">${report.image_url ? `<img src="${esc(report.image_url)}" alt="${esc(report.item_name)}" />` : `<div class="my-report-placeholder">${glyph[report.category] || glyph.Others}</div>`}<div class="my-report-info"><div class="report-status ${rejected?'rejected':pending?'pending':''}">${esc(status)}</div><h3>${esc(report.item_name)}</h3><p>${esc(report.location_found || '')}</p>${rejected && report.review_note ? `<div class="review-note compact"><strong>Admin feedback</strong><p>${esc(report.review_note)}</p></div>` : ''}</div><div class="my-report-actions"><button class="secondary-button" data-report-chat="${esc(report.id)}">Message OSAS</button>${rejected ? `<button class="secondary-button resubmit-button" data-resubmit="${esc(report.id)}">Update &amp; resubmit</button>` : ''}</div></article>`;
   }).join('') : '<div class="empty-state">You have not submitted any reports yet.</div>'}</div></section>`;
   $('#new-report').addEventListener('click', () => setPage('report'));
   $$('[data-resubmit]', root).forEach(button => button.addEventListener('click', () => {
     const report = reports.find(item => String(item.id) === button.dataset.resubmit);
     if (report) renderReportForm(report);
+  }));
+  $$('[data-report-chat]', root).forEach(button => button.addEventListener('click', () => {
+    openChatDialog({supabase, itemId:button.dataset.reportChat, currentUserId:session.user.id, title:'Message OSAS about this report'});
   }));
 }
 
@@ -425,6 +430,11 @@ $('#auth-dialog').addEventListener('close', () => {
   }
 });
 $('#claim-form').addEventListener('submit', submitClaim);
+$('#report-success-close').addEventListener('click', () => $('#report-success-dialog').close());
+$('#report-success-reports').addEventListener('click', async () => {
+  $('#report-success-dialog').close();
+  if (session?.user) await renderMyReports();
+});
 $('#claim-cancel').addEventListener('click', () => $('#claim-dialog').close());
 $('#claim-dialog').addEventListener('click', event => { if (event.target === $('#claim-dialog')) $('#claim-dialog').close(); });
 supabase.auth.onAuthStateChange((_event,nextSession) => {

@@ -35,11 +35,24 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  void _send() {
-    if (_textController.text.trim().isNotEmpty) {
-      _chatService.sendMessage(widget.itemId, widget.receiverId, _textController.text);
+  Future<void> _send() async {
+    final text = _textController.text.trim();
+    if (text.isEmpty) return;
+    try {
+      await _chatService.sendMessage(widget.itemId, widget.receiverId, text);
       _textController.clear();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Message could not be sent: $error')),
+      );
     }
+  }
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
   }
 
   @override
@@ -62,9 +75,12 @@ class _ChatScreenState extends State<ChatScreen> {
                     final sender = msg['sender_id'];
                     final receiver = msg['receiver_id'];
                     
-                    // Only show messages between the current user and the specific receiver
+                    if (widget.receiverId == _currentUser) {
+                      return (sender == _currentUser && receiver == _currentUser) ||
+                          (receiver == _currentUser && sender != _currentUser);
+                    }
                     return (sender == widget.receiverId && receiver == _currentUser) ||
-                           (sender == _currentUser && receiver == widget.receiverId);
+                        (sender == _currentUser && receiver == widget.receiverId);
                   }).toList();
                 if (messages.isEmpty) {
                   return const Center(child: Text('No messages yet. Say hi!', style: TextStyle(color: Colors.grey)));
@@ -116,6 +132,9 @@ class _ChatScreenState extends State<ChatScreen> {
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                       ),
+                      maxLength: 2000,
+                      maxLines: 3,
+                      minLines: 1,
                     ),
                   ),
                   const SizedBox(width: 8),

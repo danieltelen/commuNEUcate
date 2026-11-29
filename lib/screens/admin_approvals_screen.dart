@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../utils/toast.dart';
+import 'admin_chat_view.dart';
 
 class AdminApprovalsScreen extends StatefulWidget {
   final Function(int)? onNavigate;
@@ -310,8 +311,27 @@ appBar: AppBar(
                           ),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                            child: Row(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
+                                TextButton.icon(
+                                  icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                                  label: const Text('Message reporter'),
+                                  onPressed: () {
+                                    final reporterId = item['reporter_id']?.toString();
+                                    if (reporterId == null || reporterId.isEmpty) return;
+                                    Navigator.push(context, MaterialPageRoute(
+                                      builder: (_) => AdminSingleChatLogScreen(
+                                        itemId: item['id'].toString(),
+                                        reporterId: reporterId,
+                                        otherUserId: reporterId,
+                                        chatTitle: 'Message reporter',
+                                      ),
+                                    ));
+                                  },
+                                ),
+                                Row(
+                                  children: [
                                 Expanded(
                                   child: OutlinedButton.icon(
                                     icon: const Icon(Icons.cancel_outlined, color: Colors.redAccent, size: 18),
@@ -328,6 +348,8 @@ appBar: AppBar(
                                     style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0FE0B0), foregroundColor: Colors.black),
                                     onPressed: () => _approveItem(item),
                                   ),
+                                ),
+                                  ],
                                 ),
                               ],
                             ),

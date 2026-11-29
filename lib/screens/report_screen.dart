@@ -263,6 +263,22 @@ class _ReportScreenState extends State<ReportScreen> {
           _generatedReportId = 'RPT-$reportIdRaw';
           _currentStep++;
         });
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            backgroundColor: const Color(0xFF111120),
+            title: const Text('Report submitted'),
+            content: const Text(
+              'Please bring the item to the Office of Student Affairs and Services (OSAS) so staff can verify it. Your report will be reviewed before it appears on the public board.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Understood'),
+              ),
+            ],
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -832,7 +848,7 @@ class _ReportScreenState extends State<ReportScreen> {
         ),
         const SizedBox(height: 32),
         const Text(
-          'Submitted to QRAS!',
+          'Report submitted!',
           style: TextStyle(
             color: Colors.white,
             fontSize: 24,
@@ -841,7 +857,7 @@ class _ReportScreenState extends State<ReportScreen> {
         ),
         const SizedBox(height: 16),
         const Text(
-          'Your report is live. The rightful owner will be notified when they search for this item.',
+          'Please bring the item to OSAS for verification. The admin team will review your report before it appears on the public board.',
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.grey, fontSize: 14, height: 1.5),
         ),
