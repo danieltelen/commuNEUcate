@@ -68,7 +68,6 @@ jobs:
             build_name="$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)"
           fi
           flutter build apk --release \
-            --android-skip-build-dependency-validation \
             --build-name="$build_name" \
             --build-number="$GITHUB_RUN_NUMBER"
 
