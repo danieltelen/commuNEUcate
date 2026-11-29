@@ -468,6 +468,7 @@
   flex-direction: row;
   align-items: flex-start;
   gap: 18px;
+  overflow: hidden;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -480,12 +481,12 @@
 .admin-report-card img,
 .admin-report-card > img,
 .admin-report-placeholder {
-  width: 96px;
-  min-width: 96px;
-  max-width: 96px;
-  height: 96px;
-  min-height: 96px;
-  max-height: 96px;
+  width: 96px !important;
+  min-width: 96px !important;
+  max-width: 96px !important;
+  height: 96px !important;
+  min-height: 96px !important;
+  max-height: 96px !important;
   border-radius: 10px;
   object-fit: cover;
   background: var(--surface-subtle);

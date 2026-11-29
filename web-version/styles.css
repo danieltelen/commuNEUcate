@@ -149,6 +149,13 @@ button {
   cursor: pointer;
 }
 
+img,
+picture,
+video {
+  display: block;
+  max-width: 100%;
+}
+
 button,
 a,
 input,
