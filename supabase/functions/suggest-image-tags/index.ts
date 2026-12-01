@@ -124,7 +124,18 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "The image is too large or could not be read." }, 413);
   }
 
-  const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
+  const configuredModel = Deno.env.get("GEMINI_MODEL")?.trim();
+  const candidateModels = Array.from(
+    new Set(
+      [
+        configuredModel,
+        "gemini-3.8-flash",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3-flash-preview",
+      ].filter((value): value is string => Boolean(value)),
+    ),
+  );
   const schema = {
     type: "object",
     properties: {
@@ -148,29 +159,49 @@ Deno.serve(async (request) => {
   };
 
   try {
-    const modelResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-        "Api-Revision": "2026-05-20",
-      },
-      body: JSON.stringify({
-        model,
-        store: false,
-        input: [
-          {
-            type: "text",
-            text: "You analyze photos of lost and found belongings on a university campus. Inspect only clearly visible details. If you can identify a belonging with confidence of at least 0.68, return: (1) itemName, a short natural item name with its most distinctive visible color when useful, like 'Black wallet'; (2) description, one concise sentence about visible physical details such as material, shape, pattern, or closure; and (3) up to six short search tags, with the object first followed by useful attributes. Do not guess a brand, model, contents, owner, or purpose. Never transcribe personal names, addresses, phone numbers, student IDs, serial numbers, or other private text. Ignore backgrounds, people, and scene details. Do not return generic labels such as item, object, or thing. If the belonging is unclear or confidence is below 0.68, set canIdentify to false, confidence to 0, itemName and description to empty strings, and tags to an empty array. Rate confidence conservatively.",
+    let modelResponse: Response | null = null;
+    for (const model of candidateModels) {
+      let response: Response;
+      try {
+        response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+            "Api-Revision": "2026-05-20",
           },
-          { type: "image", data: base64, mime_type: mimeType },
-        ],
-        response_format: { type: "text", mime_type: "application/json", schema },
-      }),
-    });
+          signal: AbortSignal.timeout(8000),
+          body: JSON.stringify({
+            model,
+            store: false,
+            input: [
+              {
+                type: "text",
+                text: "You analyze photos of lost and found belongings on a university campus. Inspect only clearly visible details. If you can identify a belonging with confidence of at least 0.68, return: (1) itemName, a short natural item name with its most distinctive visible color when useful, like 'Black wallet'; (2) description, one concise sentence about visible physical details such as material, shape, pattern, or closure; and (3) up to six short search tags, with the object first followed by useful attributes. Do not guess a brand, model, contents, owner, or purpose. Never transcribe personal names, addresses, phone numbers, student IDs, serial numbers, or other private text. Ignore backgrounds, people, and scene details. Do not return generic labels such as item, object, or thing. If the belonging is unclear or confidence is below 0.68, set canIdentify to false, confidence to 0, itemName and description to empty strings, and tags to an empty array. Rate confidence conservatively.",
+              },
+              { type: "image", data: base64, mime_type: mimeType },
+            ],
+            response_format: { type: "text", mime_type: "application/json", schema },
+          }),
+        });
+      } catch (err) {
+        console.error(`Gemini image tagging error (${model}):`, err);
+        continue;
+      }
 
-    if (!modelResponse.ok) {
-      console.error("Gemini image tagging failed:", modelResponse.status, await modelResponse.text());
+      if (response.ok) {
+        modelResponse = response;
+        break;
+      }
+
+      const errorText = await response.text();
+      console.error(`Gemini image tagging failed (${model}):`, response.status, errorText);
+      if (response.status !== 503 && response.status !== 429 && response.status !== 404) {
+        return jsonResponse({ error: "Image suggestions are temporarily unavailable." }, 502);
+      }
+    }
+
+    if (!modelResponse) {
       return jsonResponse({ error: "Image suggestions are temporarily unavailable." }, 502);
     }
 
