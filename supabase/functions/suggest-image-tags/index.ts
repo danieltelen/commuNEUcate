@@ -63,6 +63,15 @@ function cleanTags(rawTags: unknown, confident: boolean): string[] {
   return tags;
 }
 
+function cleanText(value: unknown, maxLength: number): string {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+}
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
@@ -120,6 +129,9 @@ Deno.serve(async (request) => {
     type: "object",
     properties: {
       canIdentify: { type: "boolean" },
+      confidence: { type: "number" },
+      itemName: { type: "string" },
+      description: { type: "string" },
       tags: {
         type: "array",
         items: {
@@ -132,7 +144,7 @@ Deno.serve(async (request) => {
         },
       },
     },
-    required: ["canIdentify", "tags"],
+    required: ["canIdentify", "confidence", "itemName", "description", "tags"],
   };
 
   try {
@@ -149,7 +161,7 @@ Deno.serve(async (request) => {
         input: [
           {
             type: "text",
-            text: "You help tag photos of lost and found belongings on a university campus. Inspect only what is clearly visible. Return up to six short, useful search tags: the main object or object category first, then only distinctive visible attributes such as color, material, pattern, or clearly readable brand/model text. Do not tag the background, people, setting, photo quality, guesses, or generic words like item/object. Avoid repeating the same concept as a synonym. If there is no identifiable belonging, set canIdentify to false and return no tags. Give each tag a conservative confidence from 0 to 1; use at least 0.68 only when the tag is clearly supported by the image.",
+            text: "You analyze photos of lost and found belongings on a university campus. Inspect only clearly visible details. If you can identify a belonging with confidence of at least 0.68, return: (1) itemName, a short natural item name with its most distinctive visible color when useful, like 'Black wallet'; (2) description, one concise sentence about visible physical details such as material, shape, pattern, or closure; and (3) up to six short search tags, with the object first followed by useful attributes. Do not guess a brand, model, contents, owner, or purpose. Never transcribe personal names, addresses, phone numbers, student IDs, serial numbers, or other private text. Ignore backgrounds, people, and scene details. Do not return generic labels such as item, object, or thing. If the belonging is unclear or confidence is below 0.68, set canIdentify to false, confidence to 0, itemName and description to empty strings, and tags to an empty array. Rate confidence conservatively.",
           },
           { type: "image", data: base64, mime_type: mimeType },
         ],
@@ -176,8 +188,20 @@ Deno.serve(async (request) => {
     if (typeof outputText !== "string") return jsonResponse({ tags: [], confident: false });
 
     const analysis = JSON.parse(outputText);
-    const tags = cleanTags(analysis.tags, analysis.canIdentify === true);
-    return jsonResponse({ tags, confident: tags.length > 0 });
+    const isConfident = analysis.canIdentify === true &&
+      typeof analysis.confidence === "number" &&
+      Number.isFinite(analysis.confidence) &&
+      analysis.confidence >= 0.68 &&
+      analysis.confidence <= 1;
+    const itemName = isConfident ? cleanText(analysis.itemName, 60) : "";
+    const description = isConfident ? cleanText(analysis.description, 200) : "";
+    const tags = cleanTags(analysis.tags, isConfident);
+    return jsonResponse({
+      itemName,
+      description,
+      tags,
+      confident: Boolean(itemName || description || tags.length),
+    });
   } catch (error) {
     console.error("Could not analyze uploaded image:", error);
     return jsonResponse({ error: "Image suggestions are temporarily unavailable." }, 502);

@@ -315,6 +315,29 @@ function renderReportForm(report = null) {
   const tagEntry = $('#tag-entry');
   const tagValue = $('#tags-value');
   const tagStatus = $('#tag-analysis-status');
+  const itemNameField = $('[name="item_name"]');
+  const descriptionField = $('[name="description"]');
+  const itemNameNote = document.createElement('small');
+  const descriptionNote = document.createElement('small');
+  itemNameNote.className = descriptionNote.className = 'ai-field-note';
+  itemNameNote.textContent = descriptionNote.textContent = 'AI suggestion. Review or edit before submitting.';
+  itemNameNote.hidden = descriptionNote.hidden = true;
+  itemNameField.after(itemNameNote);
+  descriptionField.after(descriptionNote);
+  let aiFilledItemName = '';
+  let aiFilledDescription = '';
+  itemNameField.addEventListener('input', () => {
+    if (itemNameField.value !== aiFilledItemName) {
+      aiFilledItemName = '';
+      itemNameNote.hidden = true;
+    }
+  });
+  descriptionField.addEventListener('input', () => {
+    if (descriptionField.value !== aiFilledDescription) {
+      aiFilledDescription = '';
+      descriptionNote.hidden = true;
+    }
+  });
   let currentTags = parseTags(report?.tags || '');
   let aiTags = new Set();
   const renderTags = () => {
@@ -368,6 +391,11 @@ function renderReportForm(report = null) {
   $('#item-photo').addEventListener('change', async event => {
     const selectedImage = event.target.files[0];
     if (!selectedImage) return;
+    if (aiFilledItemName && itemNameField.value === aiFilledItemName) itemNameField.value = '';
+    if (aiFilledDescription && descriptionField.value === aiFilledDescription) descriptionField.value = '';
+    aiFilledItemName = '';
+    aiFilledDescription = '';
+    itemNameNote.hidden = descriptionNote.hidden = true;
     currentTags = currentTags.filter(tag => !aiTags.has(tagKey(tag)));
     aiTags.clear();
     renderTags();
@@ -375,8 +403,8 @@ function renderReportForm(report = null) {
     const submitButton = $('#report-submit');
     let analysisTimeout;
     submitButton.disabled = true;
-    submitButton.textContent = 'Suggesting tags…';
-    tagStatus.textContent = 'Analyzing the photo for clear object and detail tags…';
+    submitButton.textContent = 'Analyzing photo...';
+    tagStatus.textContent = 'Analyzing the photo for an item name, description, and tags...';
     tagStatus.classList.remove('error');
     try {
       const body = await prepareImageForTagging(selectedImage);
@@ -390,10 +418,22 @@ function renderReportForm(report = null) {
       if (error) throw error;
       if ($('#item-photo').files[0] !== selectedImage) return;
       const suggestions = Array.isArray(data?.tags) ? data.tags : [];
+      const itemNameSuggestion = typeof data?.itemName === 'string' ? data.itemName.trim() : '';
+      const descriptionSuggestion = typeof data?.description === 'string' ? data.description.trim() : '';
+      if (!itemNameField.value.trim() && itemNameSuggestion) {
+        itemNameField.value = itemNameSuggestion;
+        aiFilledItemName = itemNameSuggestion;
+        itemNameNote.hidden = false;
+      }
+      if (!descriptionField.value.trim() && descriptionSuggestion) {
+        descriptionField.value = descriptionSuggestion;
+        aiFilledDescription = descriptionSuggestion;
+        descriptionNote.hidden = false;
+      }
       addTags(suggestions, true);
-      tagStatus.textContent = suggestions.length
-        ? 'AI suggestions are ready. Review the tags and remove anything that does not fit.'
-        : 'No confident tags found. Add your own tags below.';
+      tagStatus.textContent = itemNameSuggestion || descriptionSuggestion || suggestions.length
+        ? 'AI analysis is ready. Review or edit the item name, description, and tags.'
+        : 'The photo was unclear. Add the item name, description, or tags manually.';
     } catch (error) {
       if ($('#item-photo').files[0] !== selectedImage) return;
       console.warn(`Could not suggest tags for ${name}:`, error);

@@ -3,10 +3,22 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+class ImageAnalysisSuggestions {
+  const ImageAnalysisSuggestions({
+    this.itemName = '',
+    this.description = '',
+    this.tags = const [],
+  });
+
+  final String itemName;
+  final String description;
+  final List<String> tags;
+}
+
 class ImageTaggingService {
   ImageTaggingService._();
 
-  static Future<List<String>> suggestTags(
+  static Future<ImageAnalysisSuggestions> analyzeImage(
     Uint8List imageBytes, {
     required String mimeType,
   }) async {
@@ -19,10 +31,10 @@ class ImageTaggingService {
     );
 
     final data = response.data;
-    if (data is! Map) return const [];
+    if (data is! Map) return const ImageAnalysisSuggestions();
 
     final rawTags = data['tags'];
-    if (rawTags is! List) return const [];
+    if (rawTags is! List) return const ImageAnalysisSuggestions();
 
     final tags = <String>[];
     final seen = <String>{};
@@ -33,6 +45,10 @@ class ImageTaggingService {
       if (tag.isEmpty || key.isEmpty || !seen.add(key)) continue;
       tags.add(tag);
     }
-    return tags;
+    return ImageAnalysisSuggestions(
+      itemName: data['itemName'] is String ? (data['itemName'] as String).trim() : '',
+      description: data['description'] is String ? (data['description'] as String).trim() : '',
+      tags: tags,
+    );
   }
 }

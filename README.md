@@ -19,7 +19,7 @@ The app currently initializes its Supabase project in `lib/main.dart`. To use a 
 
 ## AI image tag suggestions
 
-The Flutter and web report forms send a resized photo to the authenticated `suggest-image-tags` Supabase Edge Function. The function verifies the user's account is approved, asks Gemini for a small set of high-confidence object and visible-detail tags, filters generic and duplicate suggestions, and returns no tags when it cannot identify the contents confidently. Users can edit, add, or remove tags before submitting. If AI is not configured or unavailable, manual tagging remains available.
+The Flutter and web report forms send a resized photo to the authenticated `suggest-image-tags` Supabase Edge Function. The function verifies the user's account is approved, asks Gemini for a confident item name, short visible-detail description, and useful tags, and filters generic or duplicate suggestions. The app fills only blank name and description fields, preserving text the user has entered. Users can edit all suggestions and add or remove tags before submitting. If AI is uncertain or unavailable, users can enter the details manually.
 
 To enable AI suggestions in a Supabase project, set a Gemini API key as an Edge Function secret and deploy the function:
 

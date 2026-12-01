@@ -32,6 +32,8 @@ class _ReportScreenState extends State<ReportScreen> {
   final _tagsController = TextEditingController();
   final List<String> _manualTags = [];
   final List<String> _suggestedTags = [];
+  String? _aiFilledItemName;
+  String? _aiFilledDescription;
   bool _isAnalyzingImage = false;
   String _tagAnalysisMessage = 'Add a photo to get AI tag suggestions, or add tags manually.';
 
@@ -196,10 +198,20 @@ class _ReportScreenState extends State<ReportScreen> {
 
     final selectedPath = pickedFile.path;
     setState(() {
+      if (_aiFilledItemName != null &&
+          _itemNameController.text == _aiFilledItemName) {
+        _itemNameController.clear();
+      }
+      if (_aiFilledDescription != null &&
+          _descController.text == _aiFilledDescription) {
+        _descController.clear();
+      }
+      _aiFilledItemName = null;
+      _aiFilledDescription = null;
       _image = File(selectedPath);
       _suggestedTags.clear();
       _isAnalyzingImage = true;
-      _tagAnalysisMessage = 'Looking for clear, useful tags...';
+      _tagAnalysisMessage = 'Analyzing the photo for an item name, description, and tags...';
     });
 
     try {
@@ -209,7 +221,7 @@ class _ReportScreenState extends State<ReportScreen> {
         'webp' => 'image/webp',
         _ => 'image/jpeg',
       };
-      final tags = await ImageTaggingService.suggestTags(
+      final analysis = await ImageTaggingService.analyzeImage(
         await pickedFile.readAsBytes(),
         mimeType: mimeType,
       ).timeout(const Duration(seconds: 20));
@@ -217,10 +229,20 @@ class _ReportScreenState extends State<ReportScreen> {
       setState(() {
         _suggestedTags
           ..clear()
-          ..addAll(tags.where((tag) => !_manualTags.any((manual) => _tagKey(manual) == _tagKey(tag))));
-        _tagAnalysisMessage = tags.isEmpty
-            ? 'No confident tags found. Add your own tags below.'
-            : 'AI suggestions are ready. Review them and remove anything that does not fit.';
+          ..addAll(analysis.tags.where((tag) => !_manualTags.any((manual) => _tagKey(manual) == _tagKey(tag))));
+        if (_itemNameController.text.trim().isEmpty && analysis.itemName.isNotEmpty) {
+          _itemNameController.text = analysis.itemName;
+          _aiFilledItemName = analysis.itemName;
+        }
+        if (_descController.text.trim().isEmpty && analysis.description.isNotEmpty) {
+          _descController.text = analysis.description;
+          _aiFilledDescription = analysis.description;
+        }
+        _tagAnalysisMessage = analysis.itemName.isEmpty &&
+                analysis.description.isEmpty &&
+                analysis.tags.isEmpty
+            ? 'The photo was unclear. Add the item name, description, or tags manually.'
+            : 'AI suggestions are ready. Review or edit the item name, description, and tags.';
       });
     } catch (_) {
       if (!mounted || _image?.path != selectedPath) return;
@@ -451,6 +473,8 @@ class _ReportScreenState extends State<ReportScreen> {
         _selectedCategory = null;
         _manualTags.clear();
         _suggestedTags.clear();
+        _aiFilledItemName = null;
+        _aiFilledDescription = null;
         _isAnalyzingImage = false;
         _tagAnalysisMessage = 'Add a photo to get AI tag suggestions, or add tags manually.';
       });
@@ -475,6 +499,7 @@ class _ReportScreenState extends State<ReportScreen> {
     TextEditingController controller, {
     int maxLines = 1,
     IconData? prefixIcon,
+    String? helperText,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -495,6 +520,8 @@ class _ReportScreenState extends State<ReportScreen> {
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: TextStyle(color: Colors.grey.withValues(alpha: 0.5)),
+            helperText: helperText,
+            helperStyle: const TextStyle(color: Colors.grey, fontSize: 11),
             filled: true,
             fillColor: const Color(0xFF111120),
             prefixIcon: prefixIcon != null
@@ -665,6 +692,31 @@ class _ReportScreenState extends State<ReportScreen> {
                   ),
           ),
         ),
+        if (_image != null) ...[
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_isAnalyzingImage) ...[
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 8),
+              ] else ...[
+                const Icon(Icons.auto_awesome, size: 15, color: Color(0xFFA99BFF)),
+                const SizedBox(width: 7),
+              ],
+              Expanded(
+                child: Text(
+                  _tagAnalysisMessage,
+                  style: const TextStyle(color: Colors.grey, fontSize: 12, height: 1.4),
+                ),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 24),
         Container(
           padding: const EdgeInsets.all(20),
@@ -704,9 +756,9 @@ class _ReportScreenState extends State<ReportScreen> {
               const SizedBox(height: 20),
               _buildListTile(Icons.search, 'Recognizes visible objects and details'),
               const Divider(color: Colors.white10, height: 24),
-              _buildListTile(Icons.sell_outlined, 'Suggests relevant tags for you to review'),
+              _buildListTile(Icons.image_outlined, 'Fills the item name and description for review'),
               const Divider(color: Colors.white10, height: 24),
-              _buildListTile(Icons.edit_outlined, 'You can edit, remove, or add tags'),
+              _buildListTile(Icons.sell_outlined, 'Suggests tags you can edit, remove, or add'),
             ],
           ),
         ),
@@ -754,6 +806,9 @@ class _ReportScreenState extends State<ReportScreen> {
                 'ITEM NAME / TYPE',
                 'e.g. iPhone 15, Black Wallet...',
                 _itemNameController,
+                helperText: _aiFilledItemName == null
+                    ? null
+                    : 'AI suggestion. Review or edit before submitting.',
               ),
               const Text(
                 'CATEGORY',
@@ -852,6 +907,9 @@ class _ReportScreenState extends State<ReportScreen> {
                 'Color, brand, condition, notable features...',
                 _descController,
                 maxLines: 4,
+                helperText: _aiFilledDescription == null
+                    ? null
+                    : 'AI suggestion. Review or edit before submitting.',
               ),
               _buildTagEditor(),
             ],
