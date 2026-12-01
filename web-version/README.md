@@ -7,7 +7,7 @@ The standalone user site and admin portal use the same Supabase project as the F
 - Visit `/` to search and browse published items without an account.
 - Google sign-ins are approved automatically after Google confirms the account. Email/password accounts still require administrator approval before submitting a report or using the mobile app.
 - If an admin rejects a report, the feedback appears under **My Reports**, where the reporter can edit and resubmit it.
-- **Download APK** downloads `app-release.apk` from the latest public GitHub Release. Each APK workflow run also stores a 30-day downloadable Actions artifact; that artifact requires a GitHub sign-in.
+- **Download APK** downloads `app-release.apk` from the current public GitHub Release (v1.0.8). Each APK workflow run also stores a 30-day downloadable Actions artifact; that artifact requires a GitHub sign-in.
 
 ## Admin portal
 
@@ -52,7 +52,7 @@ The **Android APK** workflow builds the Flutter app and stores `app-release.apk`
 - Push a version tag such as `v1.0.1`, or
 - Run **Android APK** from the GitHub Actions tab and enter a version such as `v1.0.1` in `release_tag`.
 
-The workflow creates or updates that GitHub Release with `app-release.apk` and its SHA-256 checksum. The web button then downloads the APK from the latest release. For a build without a public release, leave `release_tag` blank and download the artifact from that workflow run instead.
+The workflow creates or updates that GitHub Release with `app-release.apk` and its SHA-256 checksum. Update the web button's versioned release URL when publishing a new public APK. For a build without a public release, leave `release_tag` blank and download the artifact from that workflow run instead.
 
 The APK workflow needs no extra GitHub secrets; it uses GitHub's built-in token to publish releases. New APKs include the current Flutter source and use the same Supabase project as both web portals.
 
