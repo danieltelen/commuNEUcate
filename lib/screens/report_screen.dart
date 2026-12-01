@@ -172,9 +172,16 @@ class _ReportScreenState extends State<ReportScreen> {
   }
 
   Future<void> _pickImage() async {
-    final XFile? pickedFile = await _picker.pickImage(
-      source: ImageSource.gallery,
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: const Color(0xFF111120),
+      builder: (context) => SafeArea(child: Wrap(children: [
+        ListTile(leading: const Icon(Icons.camera_alt, color: Color(0xFF7C6AFF)), title: const Text('Take a photo', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, ImageSource.camera)),
+        ListTile(leading: const Icon(Icons.photo_library, color: Color(0xFF7C6AFF)), title: const Text('Choose from gallery', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, ImageSource.gallery)),
+      ])),
     );
+    if (source == null) return;
+    final XFile? pickedFile = await _picker.pickImage(source: source, imageQuality: 85);
     if (pickedFile != null) {
       setState(() {
         _image = File(pickedFile.path);

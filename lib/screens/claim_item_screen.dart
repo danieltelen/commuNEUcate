@@ -23,7 +23,16 @@ class _ClaimItemScreenState extends State<ClaimItemScreen> {
   final ImagePicker _picker = ImagePicker();
 
   Future<void> _pickImage() async {
-    final XFile? pickedFile = await _picker.pickImage(source: ImageSource.gallery);
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: const Color(0xFF111120),
+      builder: (context) => SafeArea(child: Wrap(children: [
+        ListTile(leading: const Icon(Icons.camera_alt, color: Color(0xFF0FE0B0)), title: const Text('Take a photo', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, ImageSource.camera)),
+        ListTile(leading: const Icon(Icons.photo_library, color: Color(0xFF0FE0B0)), title: const Text('Choose from gallery', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, ImageSource.gallery)),
+      ])),
+    );
+    if (source == null) return;
+    final XFile? pickedFile = await _picker.pickImage(source: source, imageQuality: 85);
     if (pickedFile != null) {
       setState(() {
         _proofImage = File(pickedFile.path);
@@ -67,19 +76,13 @@ class _ClaimItemScreenState extends State<ClaimItemScreen> {
         final proofImageUrl = filePath;
 
         // 2. Insert into claims table
-        await Supabase.instance.client.from('claims').insert({
-          'report_id': widget.item['id'],
-          'claimer_id': authUser.id,
-          'security_answer': _securityAnswerController.text,
-          'proof_image_url': proofImageUrl,
-          'status': 'pending',
+        // Insert the claim and move the item to review in one authorized transaction.
+        await Supabase.instance.client.rpc('submit_item_claim', params: {
+          'target_report_id': widget.item['id'],
+          'target_claimer_id': authUser.id,
+          'target_security_answer': _securityAnswerController.text.trim(),
+          'target_proof_image_url': proofImageUrl,
         });
-
-        // 3. Update report status
-        await Supabase.instance.client
-            .from('reports')
-            .update({'status': 'pending_review'})
-            .eq('id', widget.item['id']);
             
         if (mounted) {
           showTopToast(context, 'Claim submitted! Pending approval.');
@@ -361,7 +364,7 @@ class _ClaimItemScreenState extends State<ClaimItemScreen> {
       ),
       const SizedBox(height: 12),
       const Text(
-        'Your claim has been prepared. This QR code contains your item reference. Once submitted, the administrator will review your proof of ownership.', 
+        'This QR code identifies the item for admin validation. Submit your claim to send your proof of ownership for review.',
         style: TextStyle(color: Colors.grey, fontSize: 14, height: 1.5), 
         textAlign: TextAlign.center
       ),
@@ -374,7 +377,7 @@ class _ClaimItemScreenState extends State<ClaimItemScreen> {
             borderRadius: BorderRadius.circular(16),
           ),
           child: QrImageView(
-            data: widget.item['id']?.toString() ?? 'CLAIM-UNKNOWN',
+            data: 'CLAIM:${widget.item['id'] ?? 'UNKNOWN'}',
             version: QrVersions.auto,
             size: 180.0,
             eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Colors.black),

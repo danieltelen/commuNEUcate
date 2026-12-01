@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>CommNEUcate uses the camera to scan claim QR codes and take item photos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>CommNEUcate lets you choose item photos and proof of ownership from your library.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

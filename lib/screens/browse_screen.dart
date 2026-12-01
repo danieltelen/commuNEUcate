@@ -1,15 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'item_details_screen.dart';
+import '../services/item_matching_service.dart';
 
 class BrowseScreen extends StatefulWidget {
   final String? initialSearchQuery;
   final bool isStandalone;
+  final String? matchName;
+  final String? matchTags;
+  final String? matchLocation;
+  final DateTime? matchDate;
 
   const BrowseScreen({
     super.key,
     this.initialSearchQuery,
     this.isStandalone = false,
+    this.matchName,
+    this.matchTags,
+    this.matchLocation,
+    this.matchDate,
   });
 
   @override
@@ -40,6 +49,19 @@ class _BrowseScreenState extends State<BrowseScreen> {
     }
 
     final res = await query.order('created_at', ascending: false);
+    if (widget.matchName != null) {
+      return ItemMatchingService.rank(
+        items: res,
+        name: widget.matchName!,
+        tags: widget.matchTags ?? '',
+        location: widget.matchLocation ?? '',
+        date: widget.matchDate,
+      ).map((match) => <String, dynamic>{
+        ...match.item,
+        '_match_score': match.score,
+        '_match_reasons': match.reasons,
+      }).toList();
+    }
     if (_searchController.text.trim().isNotEmpty) {
       final searchTerms = _searchController.text
           .toLowerCase()
@@ -123,8 +145,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
                 if (items.isEmpty) {
                   return const Center(
                     child: Text(
-                      'No items found.',
+                      'No close matches yet. Try adding fewer details or browse all items.',
                       style: TextStyle(color: Colors.grey),
+                      textAlign: TextAlign.center,
                     ),
                   );
                 }
@@ -134,6 +157,10 @@ class _BrowseScreenState extends State<BrowseScreen> {
                   itemCount: items.length,
                   itemBuilder: (context, index) {
                     final item = items[index];
+                    final matchScore = item['_match_score'] as int?;
+                    final matchReasons = (item['_match_reasons'] as List?)
+                        ?.whereType<String>()
+                        .toList() ?? const <String>[];
                     return Card(
                       margin: const EdgeInsets.only(bottom: 12),
                       child: ListTile(
@@ -165,9 +192,24 @@ class _BrowseScreenState extends State<BrowseScreen> {
                                 )
                               : const Icon(Icons.image, color: Colors.grey),
                         ),
-                        title: Text(
-                          item['item_name'] ?? 'Unknown Item',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        title: Row(
+                          children: [
+                            Expanded(child: Text(
+                              item['item_name'] ?? 'Unknown Item',
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            )),
+                            if (matchScore != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF7C6AFF).withValues(alpha: .18),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text('$matchScore% match', style: const TextStyle(
+                                  color: Color(0xFFA99BFF), fontSize: 11, fontWeight: FontWeight.bold,
+                                )),
+                              ),
+                          ],
                         ),
                         subtitle: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -176,6 +218,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
                               'Location: ${item['location_found'] ?? 'Unknown'}',
                             ),
                             Text('Found: ${item['date_found'] ?? 'Unknown'}'),
+                            if (matchReasons.isNotEmpty)
+                              Text(matchReasons.join(' • '), style: const TextStyle(color: Color(0xFFA99BFF))),
                           ],
                         ),
                         isThreeLine: true,
