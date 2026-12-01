@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/image_tagging_service.dart';
 
 class ReportScreen extends StatefulWidget {
   final Function(int)? onNavigate;
@@ -29,6 +30,10 @@ class _ReportScreenState extends State<ReportScreen> {
   // Step 3
   final _descController = TextEditingController();
   final _tagsController = TextEditingController();
+  final List<String> _manualTags = [];
+  final List<String> _suggestedTags = [];
+  bool _isAnalyzingImage = false;
+  String _tagAnalysisMessage = 'Add a photo to get AI tag suggestions, or add tags manually.';
 
   // Step 4
   final _securityQController = TextEditingController();
@@ -181,18 +186,137 @@ class _ReportScreenState extends State<ReportScreen> {
       ])),
     );
     if (source == null) return;
-    final XFile? pickedFile = await _picker.pickImage(source: source, imageQuality: 85);
-    if (pickedFile != null) {
+    final XFile? pickedFile = await _picker.pickImage(
+      source: source,
+      imageQuality: 85,
+      maxWidth: 1440,
+      maxHeight: 1440,
+    );
+    if (pickedFile == null) return;
+
+    final selectedPath = pickedFile.path;
+    setState(() {
+      _image = File(selectedPath);
+      _suggestedTags.clear();
+      _isAnalyzingImage = true;
+      _tagAnalysisMessage = 'Looking for clear, useful tags...';
+    });
+
+    try {
+      final extension = selectedPath.toLowerCase().split('.').last;
+      final mimeType = pickedFile.mimeType?.toLowerCase() ?? switch (extension) {
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => 'image/jpeg',
+      };
+      final tags = await ImageTaggingService.suggestTags(
+        await pickedFile.readAsBytes(),
+        mimeType: mimeType,
+      ).timeout(const Duration(seconds: 20));
+      if (!mounted || _image?.path != selectedPath) return;
       setState(() {
-        _image = File(pickedFile.path);
+        _suggestedTags
+          ..clear()
+          ..addAll(tags.where((tag) => !_manualTags.any((manual) => _tagKey(manual) == _tagKey(tag))));
+        _tagAnalysisMessage = tags.isEmpty
+            ? 'No confident tags found. Add your own tags below.'
+            : 'AI suggestions are ready. Review them and remove anything that does not fit.';
       });
+    } catch (_) {
+      if (!mounted || _image?.path != selectedPath) return;
+      setState(() {
+        _tagAnalysisMessage = 'AI suggestions are unavailable right now. You can still add tags manually.';
+      });
+    } finally {
+      if (mounted && _image?.path == selectedPath) {
+        setState(() => _isAnalyzingImage = false);
+      }
     }
+  }
+
+  String _tagKey(String value) =>
+      value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+
+  List<String> get _allTags {
+    final result = <String>[];
+    final seen = <String>{};
+    for (final tag in [..._manualTags, ..._suggestedTags]) {
+      final cleanTag = tag.trim();
+      final key = _tagKey(cleanTag);
+      if (cleanTag.isNotEmpty && key.isNotEmpty && seen.add(key)) result.add(cleanTag);
+    }
+    return result;
+  }
+
+  void _addManualTag() {
+    final tag = _tagsController.text.trim().replaceAll(RegExp(r'[,|]+$'), '').trim();
+    final key = _tagKey(tag);
+    if (key.isEmpty) return;
+    if (_allTags.any((existing) => _tagKey(existing) == key)) {
+      _tagsController.clear();
+      return;
+    }
+    setState(() => _manualTags.add(tag));
+    _tagsController.clear();
+  }
+
+  void _removeTag(String tag) {
+    final key = _tagKey(tag);
+    setState(() {
+      _manualTags.removeWhere((entry) => _tagKey(entry) == key);
+      _suggestedTags.removeWhere((entry) => _tagKey(entry) == key);
+    });
+  }
+
+  Future<void> _editTag(String tag) async {
+    final controller = TextEditingController(text: tag);
+    final editedTag = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF111120),
+        title: const Text('Edit tag'),
+        content: TextField(
+          autofocus: true,
+          controller: controller,
+          maxLength: 32,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (value) => Navigator.pop(dialogContext, value),
+          decoration: const InputDecoration(hintText: 'Tag'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (editedTag == null || !mounted) return;
+
+    final oldKey = _tagKey(tag);
+    final newValue = editedTag.trim().replaceAll(RegExp(r'[,|]+'), ' ').trim();
+    final newKey = _tagKey(newValue);
+    setState(() {
+      _manualTags.removeWhere((entry) => _tagKey(entry) == oldKey);
+      _suggestedTags.removeWhere((entry) => _tagKey(entry) == oldKey);
+      if (newValue.isNotEmpty &&
+          newKey.isNotEmpty &&
+          !_allTags.any((entry) => _tagKey(entry) == newKey)) {
+        _manualTags.add(newValue);
+      }
+    });
   }
 
   bool _isSubmitting = false;
   String _generatedReportId = 'RPT-5271'; // Default placeholder
 
   Future<void> _submitReport() async {
+    _addManualTag();
     if (_image == null ||
         _itemNameController.text.isEmpty ||
         _selectedCategory == null) {
@@ -241,7 +365,7 @@ class _ReportScreenState extends State<ReportScreen> {
             'location_found': _locationController.text,
             'date_found': parsedDate,
             'description': _descController.text,
-            'tags': _tagsController.text,
+            'tags': _allTags.join(', '),
             'security_question': _securityQController.text,
             'image_url': imageUrl,
             'status': 'pending_review',
@@ -325,6 +449,10 @@ class _ReportScreenState extends State<ReportScreen> {
         _securityQController.clear();
         _securityAController.clear();
         _selectedCategory = null;
+        _manualTags.clear();
+        _suggestedTags.clear();
+        _isAnalyzingImage = false;
+        _tagAnalysisMessage = 'Add a photo to get AI tag suggestions, or add tags manually.';
       });
       // Automatically jump to the Browse Tab!
       widget.onNavigate?.call(1);
@@ -381,6 +509,104 @@ class _ReportScreenState extends State<ReportScreen> {
               borderSide: const BorderSide(color: Color(0xFF7C6AFF)),
             ),
           ),
+        ),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+
+  Widget _buildTagEditor() {
+    final tags = _allTags;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'TAGS',
+          style: TextStyle(
+            color: Colors.grey,
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (tags.isNotEmpty) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: tags.map((tag) {
+              final isSuggested = _suggestedTags.any(
+                (suggested) => _tagKey(suggested) == _tagKey(tag),
+              );
+              return InputChip(
+                backgroundColor: const Color(0xFF111120),
+                side: BorderSide(
+                  color: isSuggested
+                      ? const Color(0xFF7C6AFF).withValues(alpha: 0.65)
+                      : Colors.white24,
+                ),
+                avatar: isSuggested
+                    ? const Icon(Icons.auto_awesome, size: 15, color: Color(0xFFB6A9FF))
+                    : null,
+                label: Text(tag, style: const TextStyle(color: Colors.white)),
+                onPressed: () => _editTag(tag),
+                onDeleted: () => _removeTag(tag),
+                deleteIconColor: Colors.grey[400],
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _tagsController,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _addManualTag(),
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: 'Add a tag, such as blue or backpack',
+                  hintStyle: TextStyle(color: Colors.grey.withValues(alpha: 0.55)),
+                  filled: true,
+                  fillColor: const Color(0xFF111120),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFF7C6AFF)),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              tooltip: 'Add tag',
+              onPressed: _addManualTag,
+              icon: const Icon(Icons.add),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_isAnalyzingImage) ...[
+              const SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: Text(
+                _tagAnalysisMessage,
+                style: const TextStyle(color: Colors.grey, fontSize: 12, height: 1.4),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 20),
       ],
@@ -476,17 +702,11 @@ class _ReportScreenState extends State<ReportScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              _buildListTile(
-                Icons.search,
-                'Will analyze physical aspects from photo',
-              ),
+              _buildListTile(Icons.search, 'Recognizes visible objects and details'),
               const Divider(color: Colors.white10, height: 24),
-              _buildListTile(
-                Icons.image_outlined,
-                'Auto-suggests item description',
-              ),
+              _buildListTile(Icons.sell_outlined, 'Suggests relevant tags for you to review'),
               const Divider(color: Colors.white10, height: 24),
-              _buildListTile(Icons.bolt, 'Flags potential matches instantly'),
+              _buildListTile(Icons.edit_outlined, 'You can edit, remove, or add tags'),
             ],
           ),
         ),
@@ -633,7 +853,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 _descController,
                 maxLines: 4,
               ),
-              _buildTextField('TAGS', 'Add tags, press Enter', _tagsController),
+              _buildTagEditor(),
             ],
           ),
         ),
@@ -758,7 +978,7 @@ class _ReportScreenState extends State<ReportScreen> {
           const Divider(color: Colors.white10, height: 24),
           _buildReviewRow(
             'Tags',
-            _tagsController.text.isEmpty ? 'None' : _tagsController.text,
+            _allTags.isEmpty ? 'None' : _allTags.join(', '),
           ),
           const Divider(color: Colors.white10, height: 24),
           Row(
@@ -1023,7 +1243,9 @@ class _ReportScreenState extends State<ReportScreen> {
             Padding(
               padding: const EdgeInsets.all(20),
               child: ElevatedButton(
-                onPressed: _isSubmitting ? null : _nextStep,
+                onPressed: _isSubmitting || (_currentStep == 4 && _isAnalyzingImage)
+                    ? null
+                    : _nextStep,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF7C6AFF),
                   padding: const EdgeInsets.symmetric(vertical: 16),
@@ -1032,7 +1254,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   ),
                   elevation: 0,
                 ),
-                child: _isSubmitting
+                child: _isSubmitting || (_currentStep == 4 && _isAnalyzingImage)
                     ? const SizedBox(
                         height: 20,
                         width: 20,

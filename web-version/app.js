@@ -29,6 +29,41 @@ function currentProfile() {
   return session?.user?.user_metadata || {};
 }
 
+function tagKey(tag) {
+  return String(tag).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+function parseTags(value = '') {
+  const seen = new Set();
+  return String(value).split(/[,|\n]/).map(tag => tag.trim()).filter(tag => {
+    const key = tagKey(tag);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+async function prepareImageForTagging(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1440 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+  if (!blob) throw new Error('The image could not be prepared.');
+  if (blob.size > 4_500_000) throw new Error('This image is too large to analyze. Add tags manually.');
+
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return { imageBase64: btoa(binary), mimeType: 'image/jpeg' };
+}
+
 function renderAccount() {
   const signIn = $('#auth-open');
   const account = $('#public-account');
@@ -270,12 +305,108 @@ function renderReportForm(report = null) {
   root.innerHTML = `<section class="form-page"><button class="back-link" data-page="browse">← Back to found items</button><div class="form-page-heading"><span class="section-kicker">${report ? 'UPDATE YOUR SUBMISSION' : 'HELP RETURN AN ITEM'}</span><h1>${report ? 'Update & resubmit' : 'Report a found item'}</h1><p>${report ? 'Make the requested changes and send your item back for review.' : 'Share a few details so its owner can find it.'}</p></div>${report?.review_note ? `<div class="review-note"><strong>Admin feedback</strong><p>${esc(report.review_note)}</p></div>` : ''}
       <form id="user-report-form" class="report-form"><input type="hidden" name="report_id" value="${report ? esc(report.id) : ''}" />
         <section class="surface-card form-card"><h2>Item photo</h2><label class="upload-box" for="item-photo"><span id="photo-name">${report?.image_url ? 'Photo uploaded — choose a replacement' : '＋ &nbsp; Add a photo (optional)'}</span><input id="item-photo" name="image" type="file" accept="image/*" /></label></section>
-        <section class="surface-card form-card"><h2>Item details</h2><div class="field-grid"><label class="field">ITEM NAME<input name="item_name" required maxlength="120" value="${esc(report?.item_name || '')}" placeholder="What did you find?" /></label><label class="field">CATEGORY<select name="category" required><option value="">Select a category</option>${categories.slice(1).map(category => `<option${report?.category === category ? ' selected' : ''}>${category}</option>`).join('')}</select></label><label class="field">LOCATION FOUND<input name="location_found" required maxlength="160" value="${esc(report?.location_found || '')}" placeholder="Where did you find it?" /></label><label class="field">DATE FOUND<input name="date_found" type="date" required value="${esc(report?.date_found || new Date().toISOString().slice(0,10))}" /></label><label class="field full">DESCRIPTION<textarea name="description" maxlength="1000" placeholder="Add details that will help identify the item">${esc(report?.description || '')}</textarea></label><label class="field full">TAGS<input name="tags" maxlength="200" value="${esc(report?.tags || '')}" placeholder="e.g. blue, wireless, case" /></label></div></section>
+        <section class="surface-card form-card"><h2>Item details</h2><div class="field-grid"><label class="field">ITEM NAME<input name="item_name" required maxlength="120" value="${esc(report?.item_name || '')}" placeholder="What did you find?" /></label><label class="field">CATEGORY<select name="category" required><option value="">Select a category</option>${categories.slice(1).map(category => `<option${report?.category === category ? ' selected' : ''}>${category}</option>`).join('')}</select></label><label class="field">LOCATION FOUND<input name="location_found" required maxlength="160" value="${esc(report?.location_found || '')}" placeholder="Where did you find it?" /></label><label class="field">DATE FOUND<input name="date_found" type="date" required value="${esc(report?.date_found || new Date().toISOString().slice(0,10))}" /></label><label class="field full">DESCRIPTION<textarea name="description" maxlength="1000" placeholder="Add details that will help identify the item">${esc(report?.description || '')}</textarea></label><div class="field full tag-editor"><label for="tag-entry">TAGS</label><div id="tag-list" class="tag-chip-list" aria-label="Current tags"></div><div class="tag-entry-row"><input id="tag-entry" type="text" maxlength="32" autocomplete="off" placeholder="Add a tag, such as blue or backpack" /><button id="tag-add" class="secondary-button" type="button">Add tag</button></div><input name="tags" id="tags-value" type="hidden" value="${esc(report?.tags || '')}" /><p id="tag-analysis-status" class="tag-analysis-status" role="status" aria-live="polite">Choose a photo for AI tag suggestions, or add tags manually.</p></div></div></section>
         <section class="surface-card form-card"><h2>Claim verification</h2><div class="field-grid"><label class="field">SECURITY QUESTION<input name="security_question" required value="${esc(report?.security_question || '')}" placeholder="A detail only the owner would know" /></label><label class="field">EXPECTED ANSWER<input name="expected_answer" required placeholder="Private — only shown to admins" /></label></div></section>
         <p id="report-message" class="message" role="status"></p><button id="report-submit" class="primary-button submit-report" type="submit">${report ? 'Resubmit for review' : 'Submit report'}</button>
       </form></section>`;
   $('[data-page="browse"]', root).addEventListener('click', () => setPage('browse'));
   $('#item-photo').addEventListener('change', event => { $('#photo-name').textContent = event.target.files[0]?.name || '＋  Add a photo (optional)'; });
+  const tagList = $('#tag-list');
+  const tagEntry = $('#tag-entry');
+  const tagValue = $('#tags-value');
+  const tagStatus = $('#tag-analysis-status');
+  let currentTags = parseTags(report?.tags || '');
+  let aiTags = new Set();
+  const renderTags = () => {
+    tagList.innerHTML = currentTags.map(tag => `<span class="tag-chip${aiTags.has(tagKey(tag)) ? ' ai-tag' : ''}">${aiTags.has(tagKey(tag)) ? '<span class="tag-ai-mark" aria-label="AI suggestion">✦</span>' : ''}<span>${esc(tag)}</span><button type="button" data-edit-tag="${esc(tag)}" aria-label="Edit ${esc(tag)}" title="Edit tag">✎</button><button type="button" data-remove-tag="${esc(tag)}" aria-label="Remove ${esc(tag)}" title="Remove tag">&times;</button></span>`).join('');
+    tagValue.value = currentTags.join(', ');
+  };
+  const addTags = (values, suggested = false) => {
+    const seen = new Set(currentTags.map(tagKey));
+    for (const raw of values) {
+      const tag = String(raw || '').trim().replace(/[,|]+$/g, '').trim();
+      const key = tagKey(tag);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      currentTags.push(tag);
+      if (suggested) aiTags.add(key);
+    }
+    renderTags();
+  };
+  tagList.addEventListener('click', event => {
+    const edit = event.target.closest('[data-edit-tag]');
+    if (edit) {
+      const previousTag = edit.dataset.editTag;
+      const editedTag = window.prompt('Edit tag', previousTag);
+      if (editedTag === null) return;
+      const key = tagKey(previousTag);
+      currentTags = currentTags.filter(tag => tagKey(tag) !== key);
+      aiTags.delete(key);
+      addTags([editedTag]);
+      return;
+    }
+    const remove = event.target.closest('[data-remove-tag]');
+    if (!remove) return;
+    const key = tagKey(remove.dataset.removeTag);
+    currentTags = currentTags.filter(tag => tagKey(tag) !== key);
+    aiTags.delete(key);
+    renderTags();
+  });
+  const addManualTag = () => {
+    addTags([tagEntry.value]);
+    tagEntry.value = '';
+    tagEntry.focus();
+  };
+  $('#tag-add').addEventListener('click', addManualTag);
+  tagEntry.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault();
+      addManualTag();
+    }
+  });
+  renderTags();
+  $('#item-photo').addEventListener('change', async event => {
+    const selectedImage = event.target.files[0];
+    if (!selectedImage) return;
+    currentTags = currentTags.filter(tag => !aiTags.has(tagKey(tag)));
+    aiTags.clear();
+    renderTags();
+    const name = selectedImage.name;
+    const submitButton = $('#report-submit');
+    let analysisTimeout;
+    submitButton.disabled = true;
+    submitButton.textContent = 'Suggesting tags…';
+    tagStatus.textContent = 'Analyzing the photo for clear object and detail tags…';
+    tagStatus.classList.remove('error');
+    try {
+      const body = await prepareImageForTagging(selectedImage);
+      const result = await Promise.race([
+        supabase.functions.invoke('suggest-image-tags', { body }),
+        new Promise((_, reject) => {
+          analysisTimeout = setTimeout(() => reject(new Error('Image analysis timed out.')), 20_000);
+        }),
+      ]);
+      const { data, error } = result;
+      if (error) throw error;
+      if ($('#item-photo').files[0] !== selectedImage) return;
+      const suggestions = Array.isArray(data?.tags) ? data.tags : [];
+      addTags(suggestions, true);
+      tagStatus.textContent = suggestions.length
+        ? 'AI suggestions are ready. Review the tags and remove anything that does not fit.'
+        : 'No confident tags found. Add your own tags below.';
+    } catch (error) {
+      if ($('#item-photo').files[0] !== selectedImage) return;
+      console.warn(`Could not suggest tags for ${name}:`, error);
+      tagStatus.textContent = 'AI suggestions are unavailable right now. You can still add tags manually.';
+      tagStatus.classList.add('error');
+    } finally {
+      clearTimeout(analysisTimeout);
+      if ($('#item-photo').files[0] === selectedImage) {
+        submitButton.disabled = false;
+        submitButton.textContent = report ? 'Resubmit for review' : 'Submit report';
+      }
+    }
+  });
   $('#user-report-form').addEventListener('submit', submitUserReport);
   if (report) loadReportSecret(report.id);
 }

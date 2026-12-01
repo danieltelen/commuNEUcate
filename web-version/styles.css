@@ -484,6 +484,89 @@ textarea:focus-visible,
   min-height: 100px;
 }
 
+.tag-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tag-chip-list:empty {
+  display: none;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 3px 6px 3px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.tag-chip.ai-tag {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.tag-ai-mark {
+  color: var(--accent-text);
+  font-size: 13px;
+}
+
+.tag-chip button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tag-chip button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.tag-entry-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.tag-entry-row input {
+  min-width: 0;
+  flex: 1;
+}
+
+.tag-entry-row .secondary-button {
+  flex: 0 0 auto;
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+.tag-analysis-status {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+
+.tag-analysis-status.error {
+  color: var(--warning-text);
+}
+
 .field input::placeholder,
 .field textarea::placeholder {
   color: var(--text-muted);
