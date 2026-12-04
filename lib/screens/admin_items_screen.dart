@@ -23,7 +23,10 @@ class _AdminItemsScreenState extends State<AdminItemsScreen> {
 
   Future<void> _fetchItems() async {
     try {
-      final response = await Supabase.instance.client.from('reports').select('*').order('created_at', ascending: false);
+      final response = await Supabase.instance.client
+          .from('reports')
+          .select('*')
+          .order('created_at', ascending: false);
       if (mounted) {
         setState(() {
           _items = response;
@@ -42,7 +45,10 @@ class _AdminItemsScreenState extends State<AdminItemsScreen> {
       final adminId = supabase.auth.currentUser!.id;
 
       // 1. Fetch all unclaimed items
-      final unclaimedRes = await supabase.from('reports').select('*').eq('status', 'unclaimed');
+      final unclaimedRes = await supabase
+          .from('reports')
+          .select('*')
+          .eq('status', 'unclaimed');
       if (unclaimedRes.isEmpty) {
         if (mounted) {
           showTopToast(context, 'No active unclaimed items to alert!');
@@ -61,10 +67,12 @@ class _AdminItemsScreenState extends State<AdminItemsScreen> {
         if (userId == null || userId == adminId) continue;
 
         inserts.add({
-          'item_id': unclaimedRes.first['id'], // Provide a valid item UUID to bypass foreign key constraint
+          'item_id': unclaimedRes
+              .first['id'], // Provide a valid item UUID to bypass foreign key constraint
           'sender_id': adminId,
           'receiver_id': userId,
-          'content': '[SYSTEM_ALERT_UNCLAIMED] Active unclaimed items are waiting to be claimed! Tap here to view the full list.',
+          'content':
+              '[SYSTEM_ALERT_UNCLAIMED] Active unclaimed items are waiting to be claimed! Tap here to view the full list.',
         });
       }
 
@@ -73,7 +81,10 @@ class _AdminItemsScreenState extends State<AdminItemsScreen> {
       }
 
       if (mounted) {
-        showTopToast(context, 'Broadcast Alert sent to all students successfully!');
+        showTopToast(
+          context,
+          'Broadcast Alert sent to all students successfully!',
+        );
         setState(() => _isAlerting = false);
       }
     } catch (e) {
@@ -87,9 +98,9 @@ class _AdminItemsScreenState extends State<AdminItemsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF07070E),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF07070E),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
         title: const Text('View All Items'),
         actions: [
@@ -100,64 +111,111 @@ class _AdminItemsScreenState extends State<AdminItemsScreen> {
                     child: SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(color: Color(0xFF0FE0B0), strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        color: Color(0xFF0FE0B0),
+                        strokeWidth: 2,
+                      ),
                     ),
                   ),
                 )
               : IconButton(
-                  icon: const Icon(Icons.campaign, color: Color(0xFF7C6AFF), size: 28),
+                  icon: const Icon(
+                    Icons.campaign,
+                    color: Color(0xFF7C6AFF),
+                    size: 28,
+                  ),
                   tooltip: 'Alert Students of Unclaimed Items',
                   onPressed: _alertUnclaimedItems,
                 ),
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF0FE0B0)))
+          ? const Center(
+              child: CircularProgressIndicator(color: Color(0xFF0FE0B0)),
+            )
           : _items.isEmpty
-              ? const Center(
-                  child: Text('No items reported yet', style: TextStyle(color: Colors.grey)),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _items.length,
-                  itemBuilder: (context, index) {
-                    final item = _items[index];
-                    return Card(
-                      color: const Color(0xFF111120),
-                      margin: const EdgeInsets.only(bottom: 12),
-                      child: ListTile(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => ItemDetailsScreen(item: item, isAdmin: true)),
-                          ).then((_) => _fetchItems());
-                        },
-                        leading: Container(
-                          width: 50,
-                          height: 50,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF07070E),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          clipBehavior: Clip.hardEdge,
-                          child: item['image_url'] != null
-                              ? Image.network(item['image_url'], fit: BoxFit.cover, errorBuilder: (_,_,_) => const Icon(Icons.broken_image, color: Colors.grey))
-                              : const Icon(Icons.inventory_2, color: Colors.grey),
-                        ),
-                        title: Text(item['item_name'] ?? 'Unknown Item', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-                        subtitle: Text(item['location_found'] ?? '', style: const TextStyle(color: Colors.grey, fontSize: 12)),
-                        trailing: Text(
-                          (item['status'] ?? 'pending').toString().toUpperCase(),
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: item['status'] == 'claimed' ? Colors.grey : const Color(0xFF0FE0B0),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
+          ? Center(
+              child: Text(
+                'No items reported yet',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _items.length,
+              itemBuilder: (context, index) {
+                final item = _items[index];
+                return Card(
+                  color: Theme.of(context).colorScheme.surface,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ListTile(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              ItemDetailsScreen(item: item, isAdmin: true),
+                        ),
+                      ).then((_) => _fetchItems());
+                    },
+                    leading: Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).scaffoldBackgroundColor,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      clipBehavior: Clip.hardEdge,
+                      child: item['image_url'] != null
+                          ? Image.network(
+                              item['image_url'],
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Icon(
+                                Icons.broken_image,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
+                            )
+                          : Icon(
+                              Icons.inventory_2,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
+                    ),
+                    title: Text(
+                      item['item_name'] ?? 'Unknown Item',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: (Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white
+                            : Theme.of(context).colorScheme.onSurface),
+                      ),
+                    ),
+                    subtitle: Text(
+                      item['location_found'] ?? '',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
+                    ),
+                    trailing: Text(
+                      (item['status'] ?? 'pending').toString().toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: item['status'] == 'claimed'
+                            ? Theme.of(context).colorScheme.onSurfaceVariant
+                            : const Color(0xFF0FE0B0),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
     );
   }
 }

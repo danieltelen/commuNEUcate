@@ -7,7 +7,13 @@ class ChatMessageBubble extends StatefulWidget {
   final bool forceRight;
   final String? roleTag;
 
-  const ChatMessageBubble({super.key, required this.message, required this.isMe, this.forceRight = false, this.roleTag});
+  const ChatMessageBubble({
+    super.key,
+    required this.message,
+    required this.isMe,
+    this.forceRight = false,
+    this.roleTag,
+  });
 
   @override
   State<ChatMessageBubble> createState() => _ChatMessageBubbleState();
@@ -60,63 +66,113 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble> {
   @override
   Widget build(BuildContext context) {
     final senderId = widget.message['sender_id'];
-    final profile = senderId is String ? (_profileCache[senderId] ?? {}) : <String, dynamic>{};
-    final String fullName = profile['full_name'] ?? profile['email']?.split('@').first ?? 'User';
+    final profile = senderId is String
+        ? (_profileCache[senderId] ?? {})
+        : <String, dynamic>{};
+    final String fullName =
+        profile['full_name'] ?? profile['email']?.split('@').first ?? 'User';
     final avatarUrl = profile['avatar_url'] as String?;
     final hasAvatar = avatarUrl != null && avatarUrl.trim().isNotEmpty;
-    
+
     final bool alignRight = widget.isMe || widget.forceRight;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
-        mainAxisAlignment: alignRight ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: alignRight
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           if (!alignRight) ...[
             Container(
               width: 32,
               height: 32,
-              decoration: const BoxDecoration(color: Color(0xFF1A1A2E), shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                shape: BoxShape.circle,
+              ),
               clipBehavior: Clip.hardEdge,
               child: hasAvatar
                   ? Image.network(
                       avatarUrl,
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) => Center(
-                        child: Text(fullName.isNotEmpty ? fullName[0].toUpperCase() : '?', style: const TextStyle(color: Color(0xFF7C6AFF), fontWeight: FontWeight.bold, fontSize: 14)),
+                        child: Text(
+                          fullName.isNotEmpty ? fullName[0].toUpperCase() : '?',
+                          style: const TextStyle(
+                            color: Color(0xFF7C6AFF),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
                       ),
                     )
                   : Center(
-                      child: Text(fullName.isNotEmpty ? fullName[0].toUpperCase() : '?', style: const TextStyle(color: Color(0xFF7C6AFF), fontWeight: FontWeight.bold, fontSize: 14)),
+                      child: Text(
+                        fullName.isNotEmpty ? fullName[0].toUpperCase() : '?',
+                        style: const TextStyle(
+                          color: Color(0xFF7C6AFF),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
                     ),
             ),
             const SizedBox(width: 8),
           ],
           Flexible(
             child: Column(
-              crossAxisAlignment: alignRight ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+              crossAxisAlignment: alignRight
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.start,
               children: [
                 if (!alignRight)
                   Padding(
                     padding: const EdgeInsets.only(left: 4, bottom: 4),
                     child: Text(
-                      widget.roleTag != null ? '$fullName ${widget.roleTag}' : fullName,
-                      style: const TextStyle(color: Colors.grey, fontSize: 10, fontWeight: FontWeight.bold),
+                      widget.roleTag != null
+                          ? '$fullName ${widget.roleTag}'
+                          : fullName,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
-                    color: widget.forceRight ? const Color(0xFFE04A5E) : (widget.isMe ? const Color(0xFF7C6AFF) : const Color(0xFF1A1A2E)),
+                    color: widget.forceRight
+                        ? const Color(0xFFE04A5E)
+                        : (widget.isMe
+                              ? const Color(0xFF7C6AFF)
+                              : Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerHigh),
                     borderRadius: BorderRadius.only(
                       topLeft: const Radius.circular(16),
                       topRight: const Radius.circular(16),
-                      bottomLeft: alignRight ? const Radius.circular(16) : Radius.zero,
-                      bottomRight: alignRight ? Radius.zero : const Radius.circular(16),
+                      bottomLeft: alignRight
+                          ? const Radius.circular(16)
+                          : Radius.zero,
+                      bottomRight: alignRight
+                          ? Radius.zero
+                          : const Radius.circular(16),
                     ),
                   ),
-                  child: Text(widget.message['content'] ?? '', style: const TextStyle(color: Colors.white)),
+                  child: Text(
+                    widget.message['content'] ?? '',
+                    style: TextStyle(
+                      color: (Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white
+                          : Theme.of(context).colorScheme.onSurface),
+                    ),
+                  ),
                 ),
               ],
             ),

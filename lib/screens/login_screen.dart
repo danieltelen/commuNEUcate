@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../utils/toast.dart';
+import '../theme/app_theme_controller.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'main_layout.dart';
 import 'admin_layout.dart';
@@ -28,18 +29,24 @@ class _LoginScreenState extends State<LoginScreen> {
       final session = data.session;
       if (session != null && mounted) {
         try {
-          String? avatarUrl = session.user.userMetadata?['avatar_url'] ?? session.user.userMetadata?['picture'];
-          if (avatarUrl != null && avatarUrl.contains('googleusercontent.com') && avatarUrl.contains('=')) {
+          String? avatarUrl =
+              session.user.userMetadata?['avatar_url'] ??
+              session.user.userMetadata?['picture'];
+          if (avatarUrl != null &&
+              avatarUrl.contains('googleusercontent.com') &&
+              avatarUrl.contains('=')) {
             avatarUrl = '${avatarUrl.split('=').first}=s1024';
           }
-          
-          final fullName = session.user.userMetadata?['full_name'] ?? session.user.userMetadata?['name'];
+
+          final fullName =
+              session.user.userMetadata?['full_name'] ??
+              session.user.userMetadata?['name'];
 
           if (avatarUrl != null || fullName != null) {
-            await Supabase.instance.client.from('profiles').update({
-              'avatar_url': ?avatarUrl,
-              'full_name': ?fullName,
-            }).eq('id', session.user.id);
+            await Supabase.instance.client
+                .from('profiles')
+                .update({'avatar_url': ?avatarUrl, 'full_name': ?fullName})
+                .eq('id', session.user.id);
           }
         } catch (e) {
           debugPrint('Error syncing profile: $e');
@@ -62,23 +69,35 @@ class _LoginScreenState extends State<LoginScreen> {
                 final message = accountStatus == 'denied'
                     ? 'Your account was not approved. Contact an administrator.'
                     : 'Your account is waiting for administrator approval.';
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(message)));
               }
               return;
             }
 
             showTopToast(context, 'Welcome back!');
             if (role == 'admin') {
-              Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const AdminLayout()));
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (context) => const AdminLayout()),
+              );
             } else {
-              Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const MainLayout()));
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (context) => const MainLayout()),
+              );
             }
           }
         } catch (e) {
           await Supabase.instance.client.auth.signOut();
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Could not verify your account. Please try again.')),
+              const SnackBar(
+                content: Text(
+                  'Could not verify your account. Please try again.',
+                ),
+              ),
             );
           }
         }
@@ -97,7 +116,10 @@ class _LoginScreenState extends State<LoginScreen> {
         },
       );
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Google Sign-in Error: $e')));
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Google Sign-in Error: $e')));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -108,10 +130,12 @@ class _LoginScreenState extends State<LoginScreen> {
     final password = _passwordController.text.trim();
 
     if (email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter both email and password')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter both email and password')),
+      );
       return;
     }
-    
+
     setState(() => _isLoading = true);
     try {
       await Supabase.instance.client.auth.signInWithPassword(
@@ -119,9 +143,15 @@ class _LoginScreenState extends State<LoginScreen> {
         password: password,
       );
     } on AuthException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: ${e.message}')));
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: ${e.message}')));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -129,20 +159,50 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       body: SingleChildScrollView(
         child: Column(
           children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 12, right: 20),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: IconButton.filledTonal(
+                  tooltip: isDark
+                      ? 'Switch to light mode'
+                      : 'Switch to dark mode',
+                  onPressed: () => AppThemeScope.of(
+                    context,
+                  ).setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark),
+                  icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
+                ),
+              ),
+            ),
             // Hero section matching HTML
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.only(top: 100, bottom: 60),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF060612), Color(0xFF10102A), Color(0xFF060F1A)],
-                ),
+              padding: const EdgeInsets.only(top: 28, bottom: 48),
+              decoration: BoxDecoration(
+                gradient: isDark
+                    ? const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0xFF060612),
+                          Color(0xFF10102A),
+                          Color(0xFF060F1A),
+                        ],
+                      )
+                    : const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0xFFFFFFFF),
+                          Color(0xFFF5F3FB),
+                          Color(0xFFF0F7F4),
+                        ],
+                      ),
               ),
               child: Column(
                 children: [
@@ -160,26 +220,34 @@ class _LoginScreenState extends State<LoginScreen> {
                           color: Color(0x2E7C6AFF),
                           blurRadius: 40,
                           offset: Offset(0, 8),
-                        )
+                        ),
                       ],
                     ),
-                    child: const Icon(Icons.lock_outline, color: Color(0xFFA99BFF), size: 36),
+                    child: const Icon(
+                      Icons.lock_outline,
+                      color: Color(0xFFA99BFF),
+                      size: 36,
+                    ),
                   ),
                   const SizedBox(height: 24),
-                  const Text(
+                  Text(
                     'CommNEUcate',
                     style: TextStyle(
                       fontSize: 34,
                       fontWeight: FontWeight.w900,
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.onSurface,
                       letterSpacing: -1,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'Lost & Found — Report and recover\nyour items securely',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey, fontSize: 14, height: 1.5),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 14,
+                      height: 1.5,
+                    ),
                   ),
                 ],
               ),
@@ -191,84 +259,172 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(24.0),
                   child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text('EMAIL ADDRESS', style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: InputDecoration(
-                      hintText: 'you@example.com',
-                      prefixIcon: const Icon(Icons.email_outlined),
-                      filled: true,
-                      fillColor: const Color(0xFF111120),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF7C6AFF))),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text('PASSWORD', style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _passwordController,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      hintText: '••••••••',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      filled: true,
-                      fillColor: const Color(0xFF111120),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF7C6AFF))),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton(
-                    onPressed: _isLoading ? null : _doLogin,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF7C6AFF),
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: _isLoading 
-                        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                        : const Text('Login', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
-                  ),
-                  const SizedBox(height: 14),
-                  TextButton(
-                    onPressed: _isLoading
-                        ? null
-                        : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupScreen())),
-                    child: const Text('New here? Create an account with email'),
-                  ),
-                  const SizedBox(height: 24),
-                  const Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(child: Divider(color: Colors.white10)),
-                      Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('or', style: TextStyle(color: Colors.grey))),
-                      Expanded(child: Divider(color: Colors.white10)),
+                      Text(
+                        'EMAIL ADDRESS',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: InputDecoration(
+                          hintText: 'you@example.com',
+                          prefixIcon: const Icon(Icons.email_outlined),
+                          filled: true,
+                          fillColor: Theme.of(context).colorScheme.surface,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: Color(0xFF7C6AFF),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'PASSWORD',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _passwordController,
+                        obscureText: true,
+                        decoration: InputDecoration(
+                          hintText: '••••••••',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          filled: true,
+                          fillColor: Theme.of(context).colorScheme.surface,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: Color(0xFF7C6AFF),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      ElevatedButton(
+                        onPressed: _isLoading ? null : _doLogin,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF7C6AFF),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: _isLoading
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(
+                                'Login',
+                                style: TextStyle(
+                                  color:
+                                      (Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? Colors.white
+                                      : Theme.of(
+                                          context,
+                                        ).colorScheme.onSurface),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextButton(
+                        onPressed: _isLoading
+                            ? null
+                            : () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const SignupScreen(),
+                                ),
+                              ),
+                        child: const Text(
+                          'New here? Create an account with email',
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Divider(
+                              color: Theme.of(context).dividerColor,
+                            ),
+                          ),
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 16),
+                            child: Text(
+                              'or',
+                              style: TextStyle(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Divider(
+                              color: Theme.of(context).dividerColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      // Google Sign In Button
+                      ElevatedButton(
+                        onPressed: _isLoading ? null : _doGoogleLogin,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 8,
+                        ),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.account_circle, color: Colors.black),
+                            SizedBox(width: 8),
+                            Text(
+                              'Sign in with NEU Google',
+                              style: TextStyle(
+                                color: Colors.black,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
-                  ),
-                  const SizedBox(height: 24),
-                  // Google Sign In Button
-                  ElevatedButton(
-                    onPressed: _isLoading ? null : _doGoogleLogin,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      elevation: 8,
-                    ),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.account_circle, color: Colors.black),
-                        SizedBox(width: 8),
-                        Text('Sign in with NEU Google', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 15)),
-                      ],
-                    ),
-                  ),
-                ],
                   ),
                 ),
               ),

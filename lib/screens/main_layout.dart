@@ -43,19 +43,44 @@ class _MainLayoutState extends State<MainLayout> {
         body: Row(
           children: [
             NavigationRail(
-              backgroundColor: const Color(0xFF111120),
+              backgroundColor: Theme.of(context).colorScheme.surface,
               selectedIndex: _currentIndex,
-              onDestinationSelected: (index) => setState(() => _currentIndex = index),
+              onDestinationSelected: (index) =>
+                  setState(() => _currentIndex = index),
               labelType: NavigationRailLabelType.all,
               destinations: const [
-                NavigationRailDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: Text('Home')),
-                NavigationRailDestination(icon: Icon(Icons.search_outlined), selectedIcon: Icon(Icons.search), label: Text('Browse')),
-                NavigationRailDestination(icon: Icon(Icons.add_circle_outline), selectedIcon: Icon(Icons.add_circle), label: Text('Report')),
-                NavigationRailDestination(icon: Icon(Icons.notifications_outlined), selectedIcon: Icon(Icons.notifications), label: Text('Alerts')),
-                NavigationRailDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: Text('Profile')),
+                NavigationRailDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home),
+                  label: Text('Home'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.search_outlined),
+                  selectedIcon: Icon(Icons.search),
+                  label: Text('Browse'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.add_circle_outline),
+                  selectedIcon: Icon(Icons.add_circle),
+                  label: Text('Report'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.notifications_outlined),
+                  selectedIcon: Icon(Icons.notifications),
+                  label: Text('Alerts'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.person_outline),
+                  selectedIcon: Icon(Icons.person),
+                  label: Text('Profile'),
+                ),
               ],
             ),
-            const VerticalDivider(width: 1, thickness: 1, color: Color(0x1AFFFFFF)),
+            const VerticalDivider(
+              width: 1,
+              thickness: 1,
+              color: Color(0x1AFFFFFF),
+            ),
             Expanded(child: _buildBody()),
           ],
         ),
@@ -64,7 +89,7 @@ class _MainLayoutState extends State<MainLayout> {
     return Scaffold(
       body: _buildBody(),
       bottomNavigationBar: BottomAppBar(
-        color: const Color(0xFF111120),
+        color: Theme.of(context).colorScheme.surface,
         shape: const CircularNotchedRectangle(),
         notchMargin: 8,
         child: Padding(
@@ -72,11 +97,35 @@ class _MainLayoutState extends State<MainLayout> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildNavItem(Icons.home_outlined, Icons.home, 'Home', 0),
-              _buildNavItem(Icons.search_outlined, Icons.search, 'Browse', 1),
+              _buildNavItem(
+                context,
+                Icons.home_outlined,
+                Icons.home,
+                'Home',
+                0,
+              ),
+              _buildNavItem(
+                context,
+                Icons.search_outlined,
+                Icons.search,
+                'Browse',
+                1,
+              ),
               const SizedBox(width: 48), // Space for FAB
-              _buildNavItem(Icons.notifications_outlined, Icons.notifications, 'Alerts', 3),
-              _buildNavItem(Icons.person_outline, Icons.person, 'Profile', 4),
+              _buildNavItem(
+                context,
+                Icons.notifications_outlined,
+                Icons.notifications,
+                'Alerts',
+                3,
+              ),
+              _buildNavItem(
+                context,
+                Icons.person_outline,
+                Icons.person,
+                'Profile',
+                4,
+              ),
             ],
           ),
         ),
@@ -94,7 +143,13 @@ class _MainLayoutState extends State<MainLayout> {
     );
   }
 
-  Widget _buildNavItem(IconData iconOutlined, IconData iconFilled, String label, int index) {
+  Widget _buildNavItem(
+    BuildContext context,
+    IconData iconOutlined,
+    IconData iconFilled,
+    String label,
+    int index,
+  ) {
     final isSelected = _currentIndex == index;
     final unreadCount = NotificationService().unreadCount;
 
@@ -112,7 +167,9 @@ class _MainLayoutState extends State<MainLayout> {
               children: [
                 Icon(
                   isSelected ? iconFilled : iconOutlined,
-                  color: isSelected ? const Color(0xFF7C6AFF) : Colors.grey,
+                  color: isSelected
+                      ? const Color(0xFF7C6AFF)
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                   size: 24,
                 ),
                 if (index == 3 && unreadCount > 0)
@@ -132,8 +189,11 @@ class _MainLayoutState extends State<MainLayout> {
                       child: Center(
                         child: Text(
                           '$unreadCount',
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color:
+                                (Theme.of(context).brightness == Brightness.dark
+                                ? Colors.white
+                                : Theme.of(context).colorScheme.onSurface),
                             fontSize: 9,
                             fontWeight: FontWeight.bold,
                           ),
@@ -149,7 +209,9 @@ class _MainLayoutState extends State<MainLayout> {
               label,
               style: TextStyle(
                 fontSize: 10,
-                color: isSelected ? const Color(0xFF7C6AFF) : Colors.grey,
+                color: isSelected
+                    ? const Color(0xFF7C6AFF)
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
               ),
             ),

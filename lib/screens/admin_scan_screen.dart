@@ -190,10 +190,14 @@ class _AdminScanScreenState extends State<AdminScanScreen>
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF111120),
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: Text(
           'Claim validation - ${report['item_name'] ?? 'Item'}',
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(
+            color: (Theme.of(context).brightness == Brightness.dark
+                ? Colors.white
+                : Theme.of(context).colorScheme.onSurface),
+          ),
         ),
         content: SingleChildScrollView(
           child: Column(
@@ -202,12 +206,20 @@ class _AdminScanScreenState extends State<AdminScanScreen>
             children: [
               Text(
                 'Claimant: ${profile?['full_name'] ?? profile?['email'] ?? userId}',
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(
+                  color: (Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white70
+                      : Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
               ),
               const SizedBox(height: 10),
               Text(
                 'Security answer: ${claim['security_answer'] ?? '-'}',
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(
+                  color: (Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white70
+                      : Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
               ),
               if (proofUrl != null) ...[
                 const SizedBox(height: 14),
@@ -217,9 +229,13 @@ class _AdminScanScreenState extends State<AdminScanScreen>
                     proofUrl,
                     height: 220,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Text(
+                    errorBuilder: (_, __, ___) => Text(
                       'Could not load proof image',
-                      style: TextStyle(color: Colors.white70),
+                      style: TextStyle(
+                        color: (Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white70
+                            : Theme.of(context).colorScheme.onSurfaceVariant),
+                      ),
                     ),
                   ),
                 ),
@@ -273,15 +289,19 @@ class _AdminScanScreenState extends State<AdminScanScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
+              Icon(
                 Icons.camera_alt_outlined,
                 size: 64,
-                color: Colors.grey,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Camera permission is required',
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(
+                  color: (Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white
+                      : Theme.of(context).colorScheme.onSurface),
+                ),
               ),
               const SizedBox(height: 16),
               ElevatedButton(
@@ -323,11 +343,13 @@ class _AdminScanScreenState extends State<AdminScanScreen>
                       size: 48,
                     ),
                     const SizedBox(height: 16),
-                    const Text(
+                    Text(
                       'Camera preview unavailable',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Colors.white,
+                        color: (Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white
+                            : Theme.of(context).colorScheme.onSurface),
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
                       ),
@@ -338,7 +360,11 @@ class _AdminScanScreenState extends State<AdminScanScreen>
                           ? 'Allow camera access for CommNEUcate, then try again.'
                           : 'Close other apps using the camera, then try again.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white70),
+                      style: TextStyle(
+                        color: (Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white70
+                            : Theme.of(context).colorScheme.onSurfaceVariant),
+                      ),
                     ),
                     const SizedBox(height: 16),
                     ElevatedButton.icon(
@@ -392,9 +418,13 @@ class _AdminScanScreenState extends State<AdminScanScreen>
                       color: Colors.black54,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Point camera at QR Code',
-                      style: TextStyle(color: Colors.white),
+                      style: TextStyle(
+                        color: (Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white
+                            : Theme.of(context).colorScheme.onSurface),
+                      ),
                     ),
                   ),
                 ),

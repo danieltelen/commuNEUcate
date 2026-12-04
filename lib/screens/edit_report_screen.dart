@@ -38,10 +38,14 @@ class _EditReportScreenState extends State<EditReportScreen> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.item['item_name']);
-    _locationController = TextEditingController(text: widget.item['location_found']);
+    _locationController = TextEditingController(
+      text: widget.item['location_found'],
+    );
     _descController = TextEditingController(text: widget.item['description']);
     _tagsController = TextEditingController(text: widget.item['tags']);
-    _securityQuestionController = TextEditingController(text: widget.item['security_question']);
+    _securityQuestionController = TextEditingController(
+      text: widget.item['security_question'],
+    );
     _expectedAnswerController = TextEditingController();
     _selectedCategory = widget.item['category'];
     _loadExpectedAnswer();
@@ -55,7 +59,8 @@ class _EditReportScreenState extends State<EditReportScreen> {
           .eq('report_id', widget.item['id'])
           .maybeSingle();
       if (mounted && secret != null) {
-        _expectedAnswerController.text = secret['expected_answer']?.toString() ?? '';
+        _expectedAnswerController.text =
+            secret['expected_answer']?.toString() ?? '';
       }
     } catch (_) {
       // Keep the field editable if the existing report has no secret row.
@@ -76,7 +81,9 @@ class _EditReportScreenState extends State<EditReportScreen> {
   }
 
   Future<void> _pickImage() async {
-    final XFile? pickedFile = await _picker.pickImage(source: ImageSource.gallery);
+    final XFile? pickedFile = await _picker.pickImage(
+      source: ImageSource.gallery,
+    );
     if (pickedFile != null) {
       setState(() {
         _image = File(pickedFile.path);
@@ -97,11 +104,16 @@ class _EditReportScreenState extends State<EditReportScreen> {
         final authUser = Supabase.instance.client.auth.currentUser;
         if (authUser != null) {
           final fileExt = _image!.path.split('.').last;
-          final fileName = 'edited_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
+          final fileName =
+              'edited_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
           final filePath = '${authUser.id}/$fileName';
-          
-          await Supabase.instance.client.storage.from('item_images').upload(filePath, _image!);
-          newImageUrl = Supabase.instance.client.storage.from('item_images').getPublicUrl(filePath);
+
+          await Supabase.instance.client.storage
+              .from('item_images')
+              .upload(filePath, _image!);
+          newImageUrl = Supabase.instance.client.storage
+              .from('item_images')
+              .getPublicUrl(filePath);
         }
       }
 
@@ -118,7 +130,8 @@ class _EditReportScreenState extends State<EditReportScreen> {
       if (isRevalidation) {
         updateData.addAll({
           'status': 'pending_review',
-          'revalidation_count': ((widget.item['revalidation_count'] as num?)?.toInt() ?? 0) + 1,
+          'revalidation_count':
+              ((widget.item['revalidation_count'] as num?)?.toInt() ?? 0) + 1,
           'review_note': null,
           'reviewed_at': null,
           'reviewed_by': null,
@@ -133,10 +146,18 @@ class _EditReportScreenState extends State<EditReportScreen> {
         'report_id': widget.item['id'],
         'expected_answer': _expectedAnswerController.text.trim(),
       });
-      await Supabase.instance.client.from('reports').update(updateData).eq('id', widget.item['id']);
+      await Supabase.instance.client
+          .from('reports')
+          .update(updateData)
+          .eq('id', widget.item['id']);
 
       if (mounted) {
-        showTopToast(context, isRevalidation ? 'Report resubmitted for review.' : 'Edit successfully!');
+        showTopToast(
+          context,
+          isRevalidation
+              ? 'Report resubmitted for review.'
+              : 'Edit successfully!',
+        );
         Navigator.pop(context, true); // Return true to indicate success
       }
     } catch (e) {
@@ -151,15 +172,15 @@ class _EditReportScreenState extends State<EditReportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF07070E),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF07070E),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
         leading: Padding(
           padding: const EdgeInsets.all(8.0),
           child: Container(
             decoration: BoxDecoration(
-              color: const Color(0xFF111120),
+              color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(12),
             ),
             child: IconButton(
@@ -168,7 +189,12 @@ class _EditReportScreenState extends State<EditReportScreen> {
             ),
           ),
         ),
-        title: Text(widget.item['status'] == 'rejected' ? 'Update & Resubmit' : 'Edit Report', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: Text(
+          widget.item['status'] == 'rejected'
+              ? 'Update & Resubmit'
+              : 'Edit Report',
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -178,7 +204,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: const Color(0xFF111120),
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
               ),
@@ -192,20 +218,37 @@ class _EditReportScreenState extends State<EditReportScreen> {
                       height: 200,
                       margin: const EdgeInsets.only(bottom: 24),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF07070E),
+                        color: Theme.of(context).scaffoldBackgroundColor,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.1),
+                        ),
                         image: _image != null
-                            ? DecorationImage(image: FileImage(_image!), fit: BoxFit.cover)
+                            ? DecorationImage(
+                                image: FileImage(_image!),
+                                fit: BoxFit.cover,
+                              )
                             : (widget.item['image_url'] != null
-                                ? DecorationImage(image: NetworkImage(widget.item['image_url']), fit: BoxFit.cover)
-                                : null),
+                                  ? DecorationImage(
+                                      image: NetworkImage(
+                                        widget.item['image_url'],
+                                      ),
+                                      fit: BoxFit.cover,
+                                    )
+                                  : null),
                       ),
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          if (_image == null && widget.item['image_url'] == null)
-                            const Icon(Icons.add_a_photo_outlined, color: Colors.grey, size: 48),
+                          if (_image == null &&
+                              widget.item['image_url'] == null)
+                            Icon(
+                              Icons.add_a_photo_outlined,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                              size: 48,
+                            ),
                           Positioned(
                             bottom: 12,
                             right: 12,
@@ -215,7 +258,11 @@ class _EditReportScreenState extends State<EditReportScreen> {
                                 color: const Color(0xFF7C6AFF),
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: const Icon(Icons.edit, color: Colors.white, size: 16),
+                              child: const Icon(
+                                Icons.edit,
+                                color: Colors.white,
+                                size: 16,
+                              ),
                             ),
                           ),
                         ],
@@ -223,28 +270,48 @@ class _EditReportScreenState extends State<EditReportScreen> {
                     ),
                   ),
                   _buildTextField('ITEM NAME', _nameController),
-                  const Text('CATEGORY', style: TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.bold)),
+                  Text(
+                    'CATEGORY',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF07070E),
+                      color: Theme.of(context).scaffoldBackgroundColor,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.1),
+                      ),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
                         value: _selectedCategory,
-                        dropdownColor: const Color(0xFF111120),
+                        dropdownColor: Theme.of(context).colorScheme.surface,
                         isExpanded: true,
-                        icon: const Icon(Icons.keyboard_arrow_down, color: Colors.grey),
-                        style: const TextStyle(color: Colors.white, fontSize: 16),
+                        icon: Icon(
+                          Icons.keyboard_arrow_down,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        style: TextStyle(
+                          color:
+                              (Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white
+                              : Theme.of(context).colorScheme.onSurface),
+                          fontSize: 16,
+                        ),
                         onChanged: (String? newValue) {
                           setState(() {
                             _selectedCategory = newValue;
                           });
                         },
-                        items: _categories.map<DropdownMenuItem<String>>((String value) {
+                        items: _categories.map<DropdownMenuItem<String>>((
+                          String value,
+                        ) {
                           return DropdownMenuItem<String>(
                             value: value,
                             child: Text(value),
@@ -256,7 +323,10 @@ class _EditReportScreenState extends State<EditReportScreen> {
                   const SizedBox(height: 20),
                   _buildTextField('LOCATION FOUND', _locationController),
                   _buildTextField('DESCRIPTION', _descController, maxLines: 4),
-                  _buildTextField('SECURITY QUESTION (e.g. What is the wallpaper?)', _securityQuestionController),
+                  _buildTextField(
+                    'SECURITY QUESTION (e.g. What is the wallpaper?)',
+                    _securityQuestionController,
+                  ),
                   _buildTextField('EXPECTED ANSWER', _expectedAnswerController),
                   _buildTextField('TAGS (Comma separated)', _tagsController),
                 ],
@@ -276,16 +346,38 @@ class _EditReportScreenState extends State<EditReportScreen> {
               onPressed: _isLoading ? null : _updateReport,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF0FE0B0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               child: _isLoading || _isLoadingSecret
-                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Color(0xFF07070E), strokeWidth: 2))
+                  ? SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        color: Theme.of(context).colorScheme.onSecondary,
+                        strokeWidth: 2,
+                      ),
+                    )
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(widget.item['status'] == 'rejected' ? 'Resubmit for Review' : 'Save Changes', style: const TextStyle(color: Color(0xFF07070E), fontSize: 16, fontWeight: FontWeight.bold)),
+                        Text(
+                          widget.item['status'] == 'rejected'
+                              ? 'Resubmit for Review'
+                              : 'Save Changes',
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSecondary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                         const SizedBox(width: 8),
-                        const Icon(Icons.save, color: Color(0xFF07070E), size: 20),
+                        Icon(
+                          Icons.save,
+                          color: Theme.of(context).colorScheme.onSecondary,
+                          size: 20,
+                        ),
                       ],
                     ),
             ),
@@ -295,28 +387,47 @@ class _EditReportScreenState extends State<EditReportScreen> {
     );
   }
 
-  Widget _buildTextField(String label, TextEditingController controller, {int maxLines = 1}) {
+  Widget _buildTextField(
+    String label,
+    TextEditingController controller, {
+    int maxLines = 1,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.bold)),
+          Text(
+            label,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const SizedBox(height: 8),
           TextField(
             controller: controller,
             maxLines: maxLines,
-            style: const TextStyle(color: Colors.white),
+            style: TextStyle(
+              color: (Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white
+                  : Theme.of(context).colorScheme.onSurface),
+            ),
             decoration: InputDecoration(
               filled: true,
-              fillColor: const Color(0xFF07070E),
+              fillColor: Theme.of(context).scaffoldBackgroundColor,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+                borderSide: BorderSide(
+                  color: Colors.white.withValues(alpha: 0.1),
+                ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+                borderSide: BorderSide(
+                  color: Colors.white.withValues(alpha: 0.1),
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),

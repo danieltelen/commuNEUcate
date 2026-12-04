@@ -20,7 +20,9 @@ class _NetworkWrapperState extends State<NetworkWrapper> {
     super.initState();
     _connectivity = Connectivity();
     _checkInitialConnection();
-    _subscription = _connectivity.onConnectivityChanged.listen(_updateConnectionStatus);
+    _subscription = _connectivity.onConnectivityChanged.listen(
+      _updateConnectionStatus,
+    );
   }
 
   @override
@@ -35,7 +37,8 @@ class _NetworkWrapperState extends State<NetworkWrapper> {
   }
 
   void _updateConnectionStatus(List<ConnectivityResult> result) {
-    bool hasInternet = result.isNotEmpty && !result.contains(ConnectivityResult.none);
+    bool hasInternet =
+        result.isNotEmpty && !result.contains(ConnectivityResult.none);
     if (_hasInternet != hasInternet) {
       if (mounted) {
         setState(() {
@@ -59,7 +62,10 @@ class _NetworkWrapperState extends State<NetworkWrapper> {
               color: Colors.transparent,
               child: SafeArea(
                 child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 16,
+                  ),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: const Color(0xFFE04A5E),
@@ -73,14 +79,17 @@ class _NetworkWrapperState extends State<NetworkWrapper> {
                     ],
                   ),
                   child: Row(
-                    children: const [
+                    children: [
                       Icon(Icons.wifi_off_rounded, color: Colors.white),
                       SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'No Internet Connection. Please try again.',
                           style: TextStyle(
-                            color: Colors.white,
+                            color:
+                                (Theme.of(context).brightness == Brightness.dark
+                                ? Colors.white
+                                : Theme.of(context).colorScheme.onSurface),
                             fontWeight: FontWeight.bold,
                             fontSize: 14,
                           ),

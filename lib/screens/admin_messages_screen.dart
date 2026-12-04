@@ -48,67 +48,123 @@ class _AdminMessagesScreenState extends State<AdminMessagesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF07070E),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Admin Messages & Announcements', style: TextStyle(fontSize: 16)),
-        backgroundColor: const Color(0xFF07070E),
+        title: const Text(
+          'Admin Messages & Announcements',
+          style: TextStyle(fontSize: 16),
+        ),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       ),
       body: SafeArea(
         child: _isLoading
-            ? const Center(child: CircularProgressIndicator(color: Color(0xFF7C6AFF)))
+            ? const Center(
+                child: CircularProgressIndicator(color: Color(0xFF7C6AFF)),
+              )
             : _messages.isEmpty
-                ? const Center(child: Text('No messages from Admin yet.', style: TextStyle(color: Colors.grey)))
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _messages.length,
-                    itemBuilder: (context, index) {
-                      final msg = _messages[index];
-                      final profile = msg['profiles'];
-                      final name = profile['full_name'] ?? 'Admin';
-                      
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12.0),
-                        child: Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF111120),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFF7C6AFF).withValues(alpha: 0.3)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+            ? Center(
+                child: Text(
+                  'No messages from Admin yet.',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              )
+            : ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: _messages.length,
+                itemBuilder: (context, index) {
+                  final msg = _messages[index];
+                  final profile = msg['profiles'];
+                  final name = profile['full_name'] ?? 'Admin';
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12.0),
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFF7C6AFF).withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.campaign, color: Color(0xFF7C6AFF), size: 20),
-                                  const SizedBox(width: 8),
-                                  Text(name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                                  const Spacer(),
-                                  Text(
-                                    _formatDate(msg['created_at']),
-                                    style: const TextStyle(color: Colors.grey, fontSize: 10),
-                                  ),
-                                ],
+                              const Icon(
+                                Icons.campaign,
+                                color: Color(0xFF7C6AFF),
+                                size: 20,
                               ),
-                              const SizedBox(height: 12),
-                              Text(msg['content'] ?? '', style: const TextStyle(color: Colors.white, fontSize: 14)),
-                              if (msg['item_id'] != null) ...[
-                                const SizedBox(height: 12),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF7C6AFF).withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text('Related to Item #${msg['item_id']}', style: const TextStyle(color: Color(0xFF7C6AFF), fontSize: 10)),
+                              const SizedBox(width: 8),
+                              Text(
+                                name,
+                                style: TextStyle(
+                                  color:
+                                      (Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? Colors.white
+                                      : Theme.of(
+                                          context,
+                                        ).colorScheme.onSurface),
+                                  fontWeight: FontWeight.bold,
                                 ),
-                              ],
+                              ),
+                              const Spacer(),
+                              Text(
+                                _formatDate(msg['created_at']),
+                                style: TextStyle(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                  fontSize: 10,
+                                ),
+                              ),
                             ],
                           ),
-                        ),
-                      );
-                    },
-                  ),
+                          const SizedBox(height: 12),
+                          Text(
+                            msg['content'] ?? '',
+                            style: TextStyle(
+                              color:
+                                  (Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? Colors.white
+                                  : Theme.of(context).colorScheme.onSurface),
+                              fontSize: 14,
+                            ),
+                          ),
+                          if (msg['item_id'] != null) ...[
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(
+                                  0xFF7C6AFF,
+                                ).withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                'Related to Item #${msg['item_id']}',
+                                style: const TextStyle(
+                                  color: Color(0xFF7C6AFF),
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
       ),
     );
   }

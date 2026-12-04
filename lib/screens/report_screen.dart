@@ -35,7 +35,8 @@ class _ReportScreenState extends State<ReportScreen> {
   String? _aiFilledItemName;
   String? _aiFilledDescription;
   bool _isAnalyzingImage = false;
-  String _tagAnalysisMessage = 'Add a photo to get AI tag suggestions, or add tags manually.';
+  String _tagAnalysisMessage =
+      'Add a photo to get AI tag suggestions, or add tags manually.';
 
   // Step 4
   final _securityQController = TextEditingController();
@@ -121,7 +122,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 color: Colors.transparent,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: const Color(0xFF111120),
+                    color: Theme.of(context).colorScheme.surface,
                     borderRadius: const BorderRadius.vertical(
                       bottom: Radius.circular(12),
                     ),
@@ -158,7 +159,12 @@ class _ReportScreenState extends State<ReportScreen> {
                             style: TextStyle(
                               color: isSelected
                                   ? const Color(0xFF7C6AFF)
-                                  : Colors.grey[300],
+                                  : Theme.of(context).brightness ==
+                                        Brightness.dark
+                                  ? Colors.grey[300]
+                                  : Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
                               fontSize: 15,
                               fontWeight: isSelected
                                   ? FontWeight.bold
@@ -181,11 +187,40 @@ class _ReportScreenState extends State<ReportScreen> {
   Future<void> _pickImage() async {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
-      backgroundColor: const Color(0xFF111120),
-      builder: (context) => SafeArea(child: Wrap(children: [
-        ListTile(leading: const Icon(Icons.camera_alt, color: Color(0xFF7C6AFF)), title: const Text('Take a photo', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, ImageSource.camera)),
-        ListTile(leading: const Icon(Icons.photo_library, color: Color(0xFF7C6AFF)), title: const Text('Choose from gallery', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, ImageSource.gallery)),
-      ])),
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (context) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt, color: Color(0xFF7C6AFF)),
+              title: Text(
+                'Take a photo',
+                style: TextStyle(
+                  color: (Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white
+                      : Theme.of(context).colorScheme.onSurface),
+                ),
+              ),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.photo_library,
+                color: Color(0xFF7C6AFF),
+              ),
+              title: Text(
+                'Choose from gallery',
+                style: TextStyle(
+                  color: (Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white
+                      : Theme.of(context).colorScheme.onSurface),
+                ),
+              ),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
     );
     if (source == null) return;
     final XFile? pickedFile = await _picker.pickImage(
@@ -211,16 +246,19 @@ class _ReportScreenState extends State<ReportScreen> {
       _image = File(selectedPath);
       _suggestedTags.clear();
       _isAnalyzingImage = true;
-      _tagAnalysisMessage = 'Analyzing the photo for an item name, description, and tags...';
+      _tagAnalysisMessage =
+          'Analyzing the photo for an item name, description, and tags...';
     });
 
     try {
       final extension = selectedPath.toLowerCase().split('.').last;
-      final mimeType = pickedFile.mimeType?.toLowerCase() ?? switch (extension) {
-        'png' => 'image/png',
-        'webp' => 'image/webp',
-        _ => 'image/jpeg',
-      };
+      final mimeType =
+          pickedFile.mimeType?.toLowerCase() ??
+          switch (extension) {
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            _ => 'image/jpeg',
+          };
       final analysis = await ImageTaggingService.analyzeImage(
         await pickedFile.readAsBytes(),
         mimeType: mimeType,
@@ -229,16 +267,24 @@ class _ReportScreenState extends State<ReportScreen> {
       setState(() {
         _suggestedTags
           ..clear()
-          ..addAll(analysis.tags.where((tag) => !_manualTags.any((manual) => _tagKey(manual) == _tagKey(tag))));
-        if (_itemNameController.text.trim().isEmpty && analysis.itemName.isNotEmpty) {
+          ..addAll(
+            analysis.tags.where(
+              (tag) =>
+                  !_manualTags.any((manual) => _tagKey(manual) == _tagKey(tag)),
+            ),
+          );
+        if (_itemNameController.text.trim().isEmpty &&
+            analysis.itemName.isNotEmpty) {
           _itemNameController.text = analysis.itemName;
           _aiFilledItemName = analysis.itemName;
         }
-        if (_descController.text.trim().isEmpty && analysis.description.isNotEmpty) {
+        if (_descController.text.trim().isEmpty &&
+            analysis.description.isNotEmpty) {
           _descController.text = analysis.description;
           _aiFilledDescription = analysis.description;
         }
-        _tagAnalysisMessage = analysis.itemName.isEmpty &&
+        _tagAnalysisMessage =
+            analysis.itemName.isEmpty &&
                 analysis.description.isEmpty &&
                 analysis.tags.isEmpty
             ? 'The photo was unclear. Add the item name, description, or tags manually.'
@@ -247,7 +293,8 @@ class _ReportScreenState extends State<ReportScreen> {
     } catch (_) {
       if (!mounted || _image?.path != selectedPath) return;
       setState(() {
-        _tagAnalysisMessage = 'AI suggestions are unavailable right now. You can still add tags manually.';
+        _tagAnalysisMessage =
+            'AI suggestions are unavailable right now. You can still add tags manually.';
       });
     } finally {
       if (mounted && _image?.path == selectedPath) {
@@ -265,13 +312,17 @@ class _ReportScreenState extends State<ReportScreen> {
     for (final tag in [..._manualTags, ..._suggestedTags]) {
       final cleanTag = tag.trim();
       final key = _tagKey(cleanTag);
-      if (cleanTag.isNotEmpty && key.isNotEmpty && seen.add(key)) result.add(cleanTag);
+      if (cleanTag.isNotEmpty && key.isNotEmpty && seen.add(key))
+        result.add(cleanTag);
     }
     return result;
   }
 
   void _addManualTag() {
-    final tag = _tagsController.text.trim().replaceAll(RegExp(r'[,|]+$'), '').trim();
+    final tag = _tagsController.text
+        .trim()
+        .replaceAll(RegExp(r'[,|]+$'), '')
+        .trim();
     final key = _tagKey(tag);
     if (key.isEmpty) return;
     if (_allTags.any((existing) => _tagKey(existing) == key)) {
@@ -295,7 +346,7 @@ class _ReportScreenState extends State<ReportScreen> {
     final editedTag = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF111120),
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text('Edit tag'),
         content: TextField(
           autofocus: true,
@@ -401,7 +452,10 @@ class _ReportScreenState extends State<ReportScreen> {
           'expected_answer': _securityAController.text.trim(),
         });
       } catch (_) {
-        await Supabase.instance.client.from('reports').delete().eq('id', response['id']);
+        await Supabase.instance.client
+            .from('reports')
+            .delete()
+            .eq('id', response['id']);
         rethrow;
       }
 
@@ -419,7 +473,7 @@ class _ReportScreenState extends State<ReportScreen> {
         await showDialog<void>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            backgroundColor: const Color(0xFF111120),
+            backgroundColor: Theme.of(context).colorScheme.surface,
             title: const Text('Report submitted'),
             content: const Text(
               'Please bring the item to the Office of Student Affairs and Services (OSAS) so staff can verify it. Your report will be reviewed before it appears on the public board.',
@@ -476,7 +530,8 @@ class _ReportScreenState extends State<ReportScreen> {
         _aiFilledItemName = null;
         _aiFilledDescription = null;
         _isAnalyzingImage = false;
-        _tagAnalysisMessage = 'Add a photo to get AI tag suggestions, or add tags manually.';
+        _tagAnalysisMessage =
+            'Add a photo to get AI tag suggestions, or add tags manually.';
       });
       // Automatically jump to the Browse Tab!
       widget.onNavigate?.call(1);
@@ -506,8 +561,8 @@ class _ReportScreenState extends State<ReportScreen> {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            color: Colors.grey,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
             fontSize: 12,
             fontWeight: FontWeight.bold,
           ),
@@ -516,16 +571,31 @@ class _ReportScreenState extends State<ReportScreen> {
         TextField(
           controller: controller,
           maxLines: maxLines,
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(
+            color: (Theme.of(context).brightness == Brightness.dark
+                ? Colors.white
+                : Theme.of(context).colorScheme.onSurface),
+          ),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: Colors.grey.withValues(alpha: 0.5)),
+            hintStyle: TextStyle(
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+            ),
             helperText: helperText,
-            helperStyle: const TextStyle(color: Colors.grey, fontSize: 11),
+            helperStyle: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 11,
+            ),
             filled: true,
-            fillColor: const Color(0xFF111120),
+            fillColor: Theme.of(context).colorScheme.surface,
             prefixIcon: prefixIcon != null
-                ? Icon(prefixIcon, color: Colors.grey, size: 20)
+                ? Icon(
+                    prefixIcon,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    size: 20,
+                  )
                 : null,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
@@ -547,10 +617,10 @@ class _ReportScreenState extends State<ReportScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'TAGS',
           style: TextStyle(
-            color: Colors.grey,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
             fontSize: 12,
             fontWeight: FontWeight.bold,
           ),
@@ -565,19 +635,32 @@ class _ReportScreenState extends State<ReportScreen> {
                 (suggested) => _tagKey(suggested) == _tagKey(tag),
               );
               return InputChip(
-                backgroundColor: const Color(0xFF111120),
+                backgroundColor: Theme.of(context).colorScheme.surface,
                 side: BorderSide(
                   color: isSuggested
                       ? const Color(0xFF7C6AFF).withValues(alpha: 0.65)
                       : Colors.white24,
                 ),
                 avatar: isSuggested
-                    ? const Icon(Icons.auto_awesome, size: 15, color: Color(0xFFB6A9FF))
+                    ? const Icon(
+                        Icons.auto_awesome,
+                        size: 15,
+                        color: Color(0xFFB6A9FF),
+                      )
                     : null,
-                label: Text(tag, style: const TextStyle(color: Colors.white)),
+                label: Text(
+                  tag,
+                  style: TextStyle(
+                    color: (Theme.of(context).brightness == Brightness.dark
+                        ? Colors.white
+                        : Theme.of(context).colorScheme.onSurface),
+                  ),
+                ),
                 onPressed: () => _editTag(tag),
                 onDeleted: () => _removeTag(tag),
-                deleteIconColor: Colors.grey[400],
+                deleteIconColor: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.grey[400]
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
               );
             }).toList(),
           ),
@@ -590,12 +673,20 @@ class _ReportScreenState extends State<ReportScreen> {
                 controller: _tagsController,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _addManualTag(),
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(
+                  color: (Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white
+                      : Theme.of(context).colorScheme.onSurface),
+                ),
                 decoration: InputDecoration(
                   hintText: 'Add a tag, such as blue or backpack',
-                  hintStyle: TextStyle(color: Colors.grey.withValues(alpha: 0.55)),
+                  hintStyle: TextStyle(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurfaceVariant.withValues(alpha: 0.55),
+                  ),
                   filled: true,
-                  fillColor: const Color(0xFF111120),
+                  fillColor: Theme.of(context).colorScheme.surface,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
@@ -620,7 +711,7 @@ class _ReportScreenState extends State<ReportScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (_isAnalyzingImage) ...[
-              const SizedBox(
+              SizedBox(
                 width: 14,
                 height: 14,
                 child: CircularProgressIndicator(strokeWidth: 2),
@@ -630,7 +721,11 @@ class _ReportScreenState extends State<ReportScreen> {
             Expanded(
               child: Text(
                 _tagAnalysisMessage,
-                style: const TextStyle(color: Colors.grey, fontSize: 12, height: 1.4),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                  height: 1.4,
+                ),
               ),
             ),
           ],
@@ -649,7 +744,7 @@ class _ReportScreenState extends State<ReportScreen> {
           child: Container(
             height: 220,
             decoration: BoxDecoration(
-              color: const Color(0xFF111120),
+              color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: Colors.white.withValues(alpha: 0.1),
@@ -675,18 +770,24 @@ class _ReportScreenState extends State<ReportScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      const Text(
+                      Text(
                         'Take or Upload Photo',
                         style: TextStyle(
-                          color: Colors.white,
+                          color:
+                              (Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white
+                              : Theme.of(context).colorScheme.onSurface),
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'A clear photo helps identify the item faster',
-                        style: TextStyle(color: Colors.grey, fontSize: 12),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
@@ -705,13 +806,21 @@ class _ReportScreenState extends State<ReportScreen> {
                 ),
                 const SizedBox(width: 8),
               ] else ...[
-                const Icon(Icons.auto_awesome, size: 15, color: Color(0xFFA99BFF)),
+                const Icon(
+                  Icons.auto_awesome,
+                  size: 15,
+                  color: Color(0xFFA99BFF),
+                ),
                 const SizedBox(width: 7),
               ],
               Expanded(
                 child: Text(
                   _tagAnalysisMessage,
-                  style: const TextStyle(color: Colors.grey, fontSize: 12, height: 1.4),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                    height: 1.4,
+                  ),
                 ),
               ),
             ],
@@ -721,7 +830,7 @@ class _ReportScreenState extends State<ReportScreen> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: const Color(0xFF111120),
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
           ),
@@ -737,7 +846,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   color: const Color(0xFF7C6AFF),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.auto_awesome, size: 14, color: Colors.white),
@@ -745,7 +854,9 @@ class _ReportScreenState extends State<ReportScreen> {
                     Text(
                       'AI ASSIST',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: (Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white
+                            : Theme.of(context).colorScheme.onSurface),
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                       ),
@@ -754,11 +865,20 @@ class _ReportScreenState extends State<ReportScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              _buildListTile(Icons.search, 'Recognizes visible objects and details'),
-              const Divider(color: Colors.white10, height: 24),
-              _buildListTile(Icons.image_outlined, 'Fills the item name and description for review'),
-              const Divider(color: Colors.white10, height: 24),
-              _buildListTile(Icons.sell_outlined, 'Suggests tags you can edit, remove, or add'),
+              _buildListTile(
+                Icons.search,
+                'Recognizes visible objects and details',
+              ),
+              Divider(color: Theme.of(context).dividerColor, height: 24),
+              _buildListTile(
+                Icons.image_outlined,
+                'Fills the item name and description for review',
+              ),
+              Divider(color: Theme.of(context).dividerColor, height: 24),
+              _buildListTile(
+                Icons.sell_outlined,
+                'Suggests tags you can edit, remove, or add',
+              ),
             ],
           ),
         ),
@@ -781,7 +901,12 @@ class _ReportScreenState extends State<ReportScreen> {
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(color: Colors.white, fontSize: 13),
+            style: TextStyle(
+              color: (Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white
+                  : Theme.of(context).colorScheme.onSurface),
+              fontSize: 13,
+            ),
           ),
         ),
       ],
@@ -795,7 +920,7 @@ class _ReportScreenState extends State<ReportScreen> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: const Color(0xFF07070E),
+            color: Theme.of(context).scaffoldBackgroundColor,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
           ),
@@ -810,10 +935,10 @@ class _ReportScreenState extends State<ReportScreen> {
                     ? null
                     : 'AI suggestion. Review or edit before submitting.',
               ),
-              const Text(
+              Text(
                 'CATEGORY',
                 style: TextStyle(
-                  color: Colors.grey,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                 ),
@@ -824,7 +949,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 child: Container(
                   key: _categoryKey,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF111120),
+                    color: Theme.of(context).colorScheme.surface,
                     borderRadius: _isCategoryExpanded
                         ? const BorderRadius.vertical(top: Radius.circular(12))
                         : BorderRadius.circular(12),
@@ -846,8 +971,16 @@ class _ReportScreenState extends State<ReportScreen> {
                             _selectedCategory ?? 'Select category',
                             style: TextStyle(
                               color: _selectedCategory == null
-                                  ? Colors.grey.withValues(alpha: 0.5)
-                                  : Colors.white,
+                                  ? Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant
+                                        .withValues(alpha: 0.5)
+                                  : (Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? Colors.white
+                                        : Theme.of(
+                                            context,
+                                          ).colorScheme.onSurface),
                               fontSize: 16,
                             ),
                           ),
@@ -855,7 +988,9 @@ class _ReportScreenState extends State<ReportScreen> {
                             _isCategoryExpanded
                                 ? Icons.keyboard_arrow_up_rounded
                                 : Icons.keyboard_arrow_down_rounded,
-                            color: Colors.grey,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                           ),
                         ],
                       ),
@@ -890,16 +1025,19 @@ class _ReportScreenState extends State<ReportScreen> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: const Color(0xFF07070E),
+            color: Theme.of(context).scaffoldBackgroundColor,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'These details will be publicly visible to help owners identify the item.',
-                style: TextStyle(color: Colors.grey, fontSize: 13),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 13,
+                ),
               ),
               const SizedBox(height: 24),
               _buildTextField(
@@ -926,16 +1064,20 @@ class _ReportScreenState extends State<ReportScreen> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: const Color(0xFF07070E),
+            color: Theme.of(context).scaffoldBackgroundColor,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Set a secret question that only the real owner can answer — this protects against false claims.',
-                style: TextStyle(color: Colors.grey, fontSize: 13, height: 1.5),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 13,
+                  height: 1.5,
+                ),
               ),
               const SizedBox(height: 24),
               _buildTextField(
@@ -955,7 +1097,7 @@ class _ReportScreenState extends State<ReportScreen> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: const Color(0xFF111120),
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
           ),
@@ -971,10 +1113,12 @@ class _ReportScreenState extends State<ReportScreen> {
                   color: const Color(0xFF7C6AFF),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Text(
+                child: Text(
                   'AI TIP',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: (Theme.of(context).brightness == Brightness.dark
+                        ? Colors.white
+                        : Theme.of(context).colorScheme.onSurface),
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                   ),
@@ -985,7 +1129,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 Icons.help_outline,
                 'Ask something only the true owner would know',
               ),
-              const Divider(color: Colors.white10, height: 24),
+              Divider(color: Theme.of(context).dividerColor, height: 24),
               _buildListTile(
                 Icons.lock_outline,
                 'Avoid obvious or guessable answers',
@@ -1001,17 +1145,17 @@ class _ReportScreenState extends State<ReportScreen> {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: const Color(0xFF111120),
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'REVIEW YOUR REPORT',
             style: TextStyle(
-              color: Colors.grey,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontSize: 12,
               fontWeight: FontWeight.bold,
             ),
@@ -1021,30 +1165,33 @@ class _ReportScreenState extends State<ReportScreen> {
             'Item',
             _itemNameController.text.isEmpty ? 'N/A' : _itemNameController.text,
           ),
-          const Divider(color: Colors.white10, height: 24),
+          Divider(color: Theme.of(context).dividerColor, height: 24),
           _buildReviewRow('Category', _selectedCategory ?? 'N/A'),
-          const Divider(color: Colors.white10, height: 24),
+          Divider(color: Theme.of(context).dividerColor, height: 24),
           _buildReviewRow(
             'Location',
             _locationController.text.isEmpty ? 'N/A' : _locationController.text,
           ),
-          const Divider(color: Colors.white10, height: 24),
+          Divider(color: Theme.of(context).dividerColor, height: 24),
           _buildReviewRow(
             'Date',
             _dateController.text.isEmpty ? 'N/A' : _dateController.text,
           ),
-          const Divider(color: Colors.white10, height: 24),
+          Divider(color: Theme.of(context).dividerColor, height: 24),
           _buildReviewRow(
             'Tags',
             _allTags.isEmpty ? 'None' : _allTags.join(', '),
           ),
-          const Divider(color: Colors.white10, height: 24),
+          Divider(color: Theme.of(context).dividerColor, height: 24),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Status',
-                style: TextStyle(color: Colors.grey, fontSize: 14),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 14,
+                ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -1076,14 +1223,22 @@ class _ReportScreenState extends State<ReportScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 14)),
+        Text(
+          label,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 14,
+          ),
+        ),
         const SizedBox(width: 16),
         Expanded(
           child: Text(
             value,
             textAlign: TextAlign.end,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: (Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white
+                  : Theme.of(context).colorScheme.onSurface),
               fontSize: 14,
               fontWeight: FontWeight.bold,
             ),
@@ -1121,9 +1276,9 @@ class _ReportScreenState extends State<ReportScreen> {
                     shape: BoxShape.circle,
                     color: Color(0xFF0FE0B0),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.check,
-                    color: Color(0xFF07070E),
+                    color: Theme.of(context).colorScheme.onSecondary,
                     size: 40,
                   ),
                 ),
@@ -1132,34 +1287,40 @@ class _ReportScreenState extends State<ReportScreen> {
           ),
         ),
         const SizedBox(height: 32),
-        const Text(
+        Text(
           'Report submitted!',
           style: TextStyle(
-            color: Colors.white,
+            color: (Theme.of(context).brightness == Brightness.dark
+                ? Colors.white
+                : Theme.of(context).colorScheme.onSurface),
             fontSize: 24,
             fontWeight: FontWeight.bold,
           ),
         ),
         const SizedBox(height: 16),
-        const Text(
+        Text(
           'Please bring the item to OSAS for verification. The admin team will review your report before it appears on the public board.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.grey, fontSize: 14, height: 1.5),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 14,
+            height: 1.5,
+          ),
         ),
         const SizedBox(height: 40),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
           decoration: BoxDecoration(
-            color: const Color(0xFF111120),
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
           ),
           child: Column(
             children: [
-              const Text(
+              Text(
                 'REPORT ID',
                 style: TextStyle(
-                  color: Colors.grey,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
                 ),
@@ -1184,7 +1345,7 @@ class _ReportScreenState extends State<ReportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF07070E),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
 
       body: SafeArea(
         child: Column(
@@ -1201,7 +1362,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF111120),
+                          color: Theme.of(context).colorScheme.surface,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(
@@ -1216,12 +1377,14 @@ class _ReportScreenState extends State<ReportScreen> {
                       width: 44,
                     ), // Placeholder to keep title centered if desired, or just space
                   const SizedBox(width: 16),
-                  const Text(
+                  Text(
                     'Report Found Item',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: (Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white
+                          : Theme.of(context).colorScheme.onSurface),
                     ),
                   ),
                 ],
@@ -1235,7 +1398,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 children: [
                   Row(
                     children: List.generate(6, (index) {
-                      Color boxColor = const Color(0xFF111120);
+                      Color boxColor = Theme.of(context).colorScheme.surface;
                       if (index < _currentStep) {
                         boxColor = const Color(0xFF7C6AFF);
                       } else if (index == _currentStep) {
@@ -1260,8 +1423,8 @@ class _ReportScreenState extends State<ReportScreen> {
                     children: [
                       Text(
                         'Step ${_currentStep + 1} of 6',
-                        style: const TextStyle(
-                          color: Colors.grey,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontSize: 12,
                         ),
                       ),
@@ -1301,7 +1464,8 @@ class _ReportScreenState extends State<ReportScreen> {
             Padding(
               padding: const EdgeInsets.all(20),
               child: ElevatedButton(
-                onPressed: _isSubmitting || (_currentStep == 4 && _isAnalyzingImage)
+                onPressed:
+                    _isSubmitting || (_currentStep == 4 && _isAnalyzingImage)
                     ? null
                     : _nextStep,
                 style: ElevatedButton.styleFrom(
@@ -1330,10 +1494,14 @@ class _ReportScreenState extends State<ReportScreen> {
                                 : _currentStep == 5
                                 ? 'Done'
                                 : 'Continue',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: Colors.white,
+                              color:
+                                  (Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? Colors.white
+                                  : Theme.of(context).colorScheme.onSurface),
                             ),
                           ),
                           const SizedBox(width: 8),

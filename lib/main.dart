@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'theme/app_theme.dart';
+import 'theme/app_theme_controller.dart';
 import 'screens/login_screen.dart';
 import 'widgets/network_wrapper.dart';
 
@@ -11,63 +13,45 @@ void main() async {
     publishableKey: 'sb_publishable_uqT0sdPo5cwm-grSyI6-Ig_xphbjwCC',
   );
 
-  runApp(const QRASApp());
+  final themeController = await AppThemeController.load();
+  runApp(QRASApp(themeController: themeController));
 }
 
 class QRASApp extends StatelessWidget {
-  const QRASApp({super.key});
+  const QRASApp({required this.themeController, super.key});
+
+  final AppThemeController themeController;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'CommNEUcate',
-      debugShowCheckedModeBanner: false,
-      builder: (context, child) {
-        return NetworkWrapper(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth < 1200) return child!;
-              return Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1440),
-                  child: child,
-                ),
-              );
-            },
-          ),
-        );
-      },
-      theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF07070E),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF7C6AFF),
-          secondary: Color(0xFF0FE0B0),
-          surface: Color(0xFF111120),
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF07070E),
-          elevation: 0,
-          centerTitle: true,
-          titleTextStyle: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-        bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-          backgroundColor: Color(0xFF111120),
-          selectedItemColor: Color(0xFF7C6AFF),
-          unselectedItemColor: Colors.grey,
-        ),
-        cardTheme: const CardThemeData(
-          color: Color(0xFF111120),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(16)),
-            side: BorderSide(color: Color(0x1AFFFFFF)),
-          ),
+    return AppThemeScope(
+      controller: themeController,
+      child: AnimatedBuilder(
+        animation: themeController,
+        builder: (context, _) => MaterialApp(
+          title: 'CommNEUcate',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeController.themeMode,
+          builder: (context, child) {
+            return NetworkWrapper(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  if (constraints.maxWidth < 1200) return child!;
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1440),
+                      child: child,
+                    ),
+                  );
+                },
+              ),
+            );
+          },
+          home: const LoginScreen(),
         ),
       ),
-      home: const LoginScreen(),
     );
   }
 }

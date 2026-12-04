@@ -40,7 +40,10 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
             .eq('report_id', widget.item['id'])
             .maybeSingle();
         if (mounted && secret != null) {
-          setState(() => _expectedAnswer = secret['expected_answer']?.toString() ?? 'N/A');
+          setState(
+            () => _expectedAnswer =
+                secret['expected_answer']?.toString() ?? 'N/A',
+          );
         }
       }
 
@@ -90,15 +93,15 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
     final bool canEdit = isReporter && isWithin24Hours && isUnclaimed;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF07070E),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF07070E),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
         leading: Padding(
           padding: const EdgeInsets.all(8.0),
           child: Container(
             decoration: BoxDecoration(
-              color: const Color(0xFF111120),
+              color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(12),
             ),
             child: IconButton(
@@ -142,7 +145,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
               width: double.infinity,
               height: 250,
               decoration: BoxDecoration(
-                color: const Color(0xFF111120),
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(16),
                 image: widget.item['image_url'] != null
                     ? DecorationImage(
@@ -170,10 +173,12 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                 Expanded(
                   child: Text(
                     widget.item['item_name'] ?? 'Unknown Item',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: (Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white
+                          : Theme.of(context).colorScheme.onSurface),
                     ),
                   ),
                 ),
@@ -208,13 +213,13 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                 'Location Found',
                 widget.item['location_found'] ?? 'Unknown',
               ),
-              const Divider(color: Colors.white10, height: 24),
+              Divider(color: Theme.of(context).dividerColor, height: 24),
               _buildInfoRow(
                 Icons.calendar_today_outlined,
                 'Date Found',
                 widget.item['date_found'] ?? 'Unknown',
               ),
-              const Divider(color: Colors.white10, height: 24),
+              Divider(color: Theme.of(context).dividerColor, height: 24),
               _buildInfoRow(
                 Icons.category_outlined,
                 'Category',
@@ -225,10 +230,10 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
 
             // Description Card
             _buildInfoCard([
-              const Text(
+              Text(
                 'DESCRIPTION',
                 style: TextStyle(
-                  color: Colors.grey,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 1.2,
@@ -237,8 +242,10 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
               const SizedBox(height: 12),
               Text(
                 widget.item['description'] ?? 'No description provided.',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: (Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white
+                      : Theme.of(context).colorScheme.onSurface),
                   fontSize: 14,
                   height: 1.5,
                 ),
@@ -248,10 +255,10 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
 
             // Tags Card
             _buildInfoCard([
-              const Text(
+              Text(
                 'TAGS',
                 style: TextStyle(
-                  color: Colors.grey,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 1.2,
@@ -260,7 +267,12 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
               const SizedBox(height: 12),
               Text(
                 widget.item['tags'] ?? 'No tags.',
-                style: const TextStyle(color: Colors.white, fontSize: 14),
+                style: TextStyle(
+                  color: (Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white
+                      : Theme.of(context).colorScheme.onSurface),
+                  fontSize: 14,
+                ),
               ),
             ]),
             const SizedBox(height: 16),
@@ -279,7 +291,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                     color: Colors.redAccent,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.security, size: 12, color: Colors.white),
@@ -287,7 +299,10 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                       Text(
                         'SECURITY (ADMIN ONLY)',
                         style: TextStyle(
-                          color: Colors.white,
+                          color:
+                              (Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white
+                              : Theme.of(context).colorScheme.onSurface),
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                         ),
@@ -296,10 +311,10 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'SECURITY QUESTION',
                   style: TextStyle(
-                    color: Colors.grey,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 1.2,
@@ -308,13 +323,18 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                 const SizedBox(height: 8),
                 Text(
                   widget.item['security_question'] ?? 'N/A',
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  style: TextStyle(
+                    color: (Theme.of(context).brightness == Brightness.dark
+                        ? Colors.white
+                        : Theme.of(context).colorScheme.onSurface),
+                    fontSize: 14,
+                  ),
                 ),
-                const Divider(color: Colors.white10, height: 24),
-                const Text(
+                Divider(color: Theme.of(context).dividerColor, height: 24),
+                Text(
                   'EXPECTED ANSWER',
                   style: TextStyle(
-                    color: Colors.grey,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 1.2,
@@ -323,7 +343,12 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                 const SizedBox(height: 8),
                 Text(
                   _expectedAnswer,
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  style: TextStyle(
+                    color: (Theme.of(context).brightness == Brightness.dark
+                        ? Colors.white
+                        : Theme.of(context).colorScheme.onSurface),
+                    fontSize: 14,
+                  ),
                 ),
               ]),
               const SizedBox(height: 16),
@@ -340,7 +365,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                   color: const Color(0xFFA99BFF),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.circle, size: 8, color: Colors.white),
@@ -348,7 +373,9 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                     Text(
                       'AI ASSIST',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: (Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white
+                            : Theme.of(context).colorScheme.onSurface),
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                       ),
@@ -358,12 +385,12 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
               ),
               const SizedBox(height: 20),
               _buildAIFeature(Icons.check, 'Item authenticity verified by AI'),
-              const Divider(color: Colors.white10, height: 24),
+              Divider(color: Theme.of(context).dividerColor, height: 24),
               _buildAIFeature(
                 Icons.person_outline,
                 '3 potential owner matches found',
               ),
-              const Divider(color: Colors.white10, height: 24),
+              Divider(color: Theme.of(context).dividerColor, height: 24),
               _buildAIFeature(Icons.bolt, 'Claim will be processed within 24h'),
             ]),
 
@@ -393,9 +420,13 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                       );
                     },
                     icon: const Icon(Icons.forum_outlined, color: Colors.white),
-                    label: const Text(
+                    label: Text(
                       'View Chat Logs',
-                      style: TextStyle(color: Colors.white),
+                      style: TextStyle(
+                        color: (Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white
+                            : Theme.of(context).colorScheme.onSurface),
+                      ),
                     ),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: Color(0xFF7C6AFF)),
@@ -436,7 +467,9 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: canEdit
                               ? const Color(0xFF0FE0B0)
-                              : const Color(0xFF1A1A2E),
+                              : Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerHigh,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -452,8 +485,10 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                                   : 'Edit Report',
                               style: TextStyle(
                                 color: canEdit
-                                    ? const Color(0xFF07070E)
-                                    : Colors.grey,
+                                    ? Theme.of(context).colorScheme.onSecondary
+                                    : Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -462,8 +497,10 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                             Icon(
                               canEdit ? Icons.edit : Icons.lock,
                               color: canEdit
-                                  ? const Color(0xFF07070E)
-                                  : Colors.grey,
+                                  ? Theme.of(context).colorScheme.onSecondary
+                                  : Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
                               size: 20,
                             ),
                           ],
@@ -498,7 +535,9 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                               },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _hasClaimed
-                              ? const Color(0xFF1A1A2E)
+                              ? Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerHigh
                               : const Color(0xFFA99BFF),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -522,8 +561,15 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                                         : 'Claim This Item',
                                     style: TextStyle(
                                       color: _hasClaimed
-                                          ? Colors.grey
-                                          : Colors.white,
+                                          ? Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant
+                                          : (Theme.of(context).brightness ==
+                                                    Brightness.dark
+                                                ? Colors.white
+                                                : Theme.of(
+                                                    context,
+                                                  ).colorScheme.onSurface),
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -553,7 +599,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF111120),
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),
@@ -568,16 +614,28 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: Colors.grey, size: 20),
+        Icon(
+          icon,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          size: 20,
+        ),
         const SizedBox(width: 12),
-        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 14)),
+        Text(
+          label,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 14,
+          ),
+        ),
         const SizedBox(width: 16),
         Expanded(
           child: Text(
             value,
             textAlign: TextAlign.right,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: (Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white
+                  : Theme.of(context).colorScheme.onSurface),
               fontWeight: FontWeight.bold,
               fontSize: 14,
             ),
@@ -593,7 +651,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: const Color(0xFF07070E),
+            color: Theme.of(context).scaffoldBackgroundColor,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(icon, color: const Color(0xFFA99BFF), size: 16),
@@ -602,7 +660,12 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(color: Colors.white, fontSize: 13),
+            style: TextStyle(
+              color: (Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white
+                  : Theme.of(context).colorScheme.onSurface),
+              fontSize: 13,
+            ),
           ),
         ),
       ],

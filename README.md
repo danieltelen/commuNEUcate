@@ -17,6 +17,8 @@ CommNEUcate is a Flutter lost-and-found app for NEU. Students can report found i
 
 The app currently initializes its Supabase project in `lib/main.dart`. To use a different backend, update the Supabase URL and publishable key there and configure the required authentication, database tables, and Row Level Security policies in Supabase.
 
+The Flutter app supports light and dark appearance. Choose the mode from the icon on the sign-in screen or the **Dark mode** switch in your profile settings; your choice is saved on this device. The dark theme retains the existing purple and teal palette.
+
 ## AI image tag suggestions
 
 The Flutter and web report forms send a resized photo to the authenticated `suggest-image-tags` Supabase Edge Function. The function verifies the user's account is approved, asks Gemini for a confident item name, short visible-detail description, and useful tags, and filters generic or duplicate suggestions. The app fills only blank name and description fields, preserving text the user has entered. Users can edit all suggestions and add or remove tags before submitting. If AI is uncertain or unavailable, users can enter the details manually.

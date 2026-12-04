@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../theme/app_theme_controller.dart';
 import 'login_screen.dart';
 
 class AdminProfileScreen extends StatefulWidget {
@@ -43,7 +44,9 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error logging out: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error logging out: $e')));
       }
     }
   }
@@ -51,19 +54,62 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-appBar: AppBar(title: const Text('Admin Settings'), automaticallyImplyLeading: false),
+      appBar: AppBar(
+        title: const Text('Admin Settings'),
+        automaticallyImplyLeading: false,
+      ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const CircleAvatar(radius: 50, backgroundColor: Color(0xFF0FE0B0), child: Icon(Icons.admin_panel_settings, size: 50, color: Colors.black)),
+          const CircleAvatar(
+            radius: 50,
+            backgroundColor: Color(0xFF0FE0B0),
+            child: Icon(
+              Icons.admin_panel_settings,
+              size: 50,
+              color: Colors.black,
+            ),
+          ),
           const SizedBox(height: 16),
-          const Center(child: Text('System Administrator', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold))),
-          Center(child: Text(_adminEmail, style: const TextStyle(color: Colors.grey))),
+          const Center(
+            child: Text(
+              'System Administrator',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            ),
+          ),
+          Center(
+            child: Text(
+              _adminEmail,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
           const SizedBox(height: 32),
+          Card(
+            child: SwitchListTile(
+              secondary: Icon(
+                Theme.of(context).brightness == Brightness.dark
+                    ? Icons.dark_mode_outlined
+                    : Icons.light_mode_outlined,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              title: const Text('Dark mode'),
+              subtitle: const Text('Choose a comfortable appearance'),
+              value: Theme.of(context).brightness == Brightness.dark,
+              onChanged: (isDark) => AppThemeScope.of(
+                context,
+              ).setThemeMode(isDark ? ThemeMode.dark : ThemeMode.light),
+            ),
+          ),
+          const SizedBox(height: 16),
           Card(
             child: ListTile(
               leading: const Icon(Icons.logout, color: Colors.redAccent),
-              title: const Text('Logout', style: TextStyle(color: Colors.redAccent)),
+              title: const Text(
+                'Logout',
+                style: TextStyle(color: Colors.redAccent),
+              ),
               onTap: _handleLogout,
             ),
           ),

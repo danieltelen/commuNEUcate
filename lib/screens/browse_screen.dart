@@ -51,16 +51,20 @@ class _BrowseScreenState extends State<BrowseScreen> {
     final res = await query.order('created_at', ascending: false);
     if (widget.matchName != null) {
       return ItemMatchingService.rank(
-        items: res,
-        name: widget.matchName!,
-        tags: widget.matchTags ?? '',
-        location: widget.matchLocation ?? '',
-        date: widget.matchDate,
-      ).map((match) => <String, dynamic>{
-        ...match.item,
-        '_match_score': match.score,
-        '_match_reasons': match.reasons,
-      }).toList();
+            items: res,
+            name: widget.matchName!,
+            tags: widget.matchTags ?? '',
+            location: widget.matchLocation ?? '',
+            date: widget.matchDate,
+          )
+          .map(
+            (match) => <String, dynamic>{
+              ...match.item,
+              '_match_score': match.score,
+              '_match_reasons': match.reasons,
+            },
+          )
+          .toList();
     }
     if (_searchController.text.trim().isNotEmpty) {
       final searchTerms = _searchController.text
@@ -101,7 +105,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
                 hintText: 'Search items, tags, locations...',
                 prefixIcon: const Icon(Icons.search),
                 filled: true,
-                fillColor: const Color(0xFF111120),
+                fillColor: Theme.of(context).colorScheme.surface,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
                   borderSide: BorderSide.none,
@@ -143,10 +147,12 @@ class _BrowseScreenState extends State<BrowseScreen> {
                 }
                 final items = snapshot.data ?? [];
                 if (items.isEmpty) {
-                  return const Center(
+                  return Center(
                     child: Text(
                       'No close matches yet. Try adding fewer details or browse all items.',
-                      style: TextStyle(color: Colors.grey),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   );
@@ -158,9 +164,11 @@ class _BrowseScreenState extends State<BrowseScreen> {
                   itemBuilder: (context, index) {
                     final item = items[index];
                     final matchScore = item['_match_score'] as int?;
-                    final matchReasons = (item['_match_reasons'] as List?)
-                        ?.whereType<String>()
-                        .toList() ?? const <String>[];
+                    final matchReasons =
+                        (item['_match_reasons'] as List?)
+                            ?.whereType<String>()
+                            .toList() ??
+                        const <String>[];
                     return Card(
                       margin: const EdgeInsets.only(bottom: 12),
                       child: ListTile(
@@ -181,7 +189,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
                           width: 60,
                           height: 60,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF07070E),
+                            color: Theme.of(context).scaffoldBackgroundColor,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           clipBehavior: Clip.hardEdge,
@@ -190,24 +198,43 @@ class _BrowseScreenState extends State<BrowseScreen> {
                                   item['image_url'],
                                   fit: BoxFit.cover,
                                 )
-                              : const Icon(Icons.image, color: Colors.grey),
+                              : Icon(
+                                  Icons.image,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
                         ),
                         title: Row(
                           children: [
-                            Expanded(child: Text(
-                              item['item_name'] ?? 'Unknown Item',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
-                            )),
+                            Expanded(
+                              child: Text(
+                                item['item_name'] ?? 'Unknown Item',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
                             if (matchScore != null)
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 5,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF7C6AFF).withValues(alpha: .18),
+                                  color: const Color(
+                                    0xFF7C6AFF,
+                                  ).withValues(alpha: .18),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
-                                child: Text('$matchScore% match', style: const TextStyle(
-                                  color: Color(0xFFA99BFF), fontSize: 11, fontWeight: FontWeight.bold,
-                                )),
+                                child: Text(
+                                  '$matchScore% match',
+                                  style: const TextStyle(
+                                    color: Color(0xFFA99BFF),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                               ),
                           ],
                         ),
@@ -219,7 +246,12 @@ class _BrowseScreenState extends State<BrowseScreen> {
                             ),
                             Text('Found: ${item['date_found'] ?? 'Unknown'}'),
                             if (matchReasons.isNotEmpty)
-                              Text(matchReasons.join(' • '), style: const TextStyle(color: Color(0xFFA99BFF))),
+                              Text(
+                                matchReasons.join(' • '),
+                                style: const TextStyle(
+                                  color: Color(0xFFA99BFF),
+                                ),
+                              ),
                           ],
                         ),
                         isThreeLine: true,
@@ -256,7 +288,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? const Color(0xFFA99BFF) : Colors.grey,
+            color: isSelected
+                ? const Color(0xFFA99BFF)
+                : Theme.of(context).colorScheme.onSurfaceVariant,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),
         ),

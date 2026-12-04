@@ -128,9 +128,12 @@ class _HomeScreenState extends State<HomeScreen> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text(
+          Text(
             'Good day',
-            style: TextStyle(color: Colors.grey, fontSize: 16),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 16,
+            ),
           ),
           const SizedBox(height: 4),
           Row(
@@ -138,10 +141,12 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Text(
                 _firstName,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: (Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white
+                      : Theme.of(context).colorScheme.onSurface),
                 ),
               ),
             ],
@@ -183,12 +188,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 const Color(0xFF0FE0B0),
                 () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (context) => const FindItemScreen()),
+                  MaterialPageRoute(
+                    builder: (context) => const FindItemScreen(),
+                  ),
                 ),
               );
               if (constraints.maxWidth < 520) {
                 return Column(
-                  children: [reportAction, const SizedBox(height: 12), searchAction],
+                  children: [
+                    reportAction,
+                    const SizedBox(height: 12),
+                    searchAction,
+                  ],
                 );
               }
               return Row(
@@ -252,10 +263,12 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           }),
           if (_recentItems.isEmpty)
-            const Center(
+            Center(
               child: Text(
                 'No recent items.',
-                style: TextStyle(color: Colors.grey),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
         ],
@@ -267,7 +280,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF111120),
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),
@@ -283,7 +296,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Text(label, style: const TextStyle(color: Colors.grey, fontSize: 14)),
+          Text(
+            label,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 14,
+            ),
+          ),
         ],
       ),
     );
@@ -302,7 +321,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF111120),
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
         ),
@@ -325,7 +344,10 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 4),
             Text(
               subtitle,
-              style: const TextStyle(color: Colors.grey, fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
           ],
         ),
@@ -351,7 +373,7 @@ class _HomeScreenState extends State<HomeScreen> {
           width: 50,
           height: 50,
           decoration: BoxDecoration(
-            color: const Color(0xFF07070E),
+            color: Theme.of(context).scaffoldBackgroundColor,
             borderRadius: BorderRadius.circular(12),
             image: imageUrl != null
                 ? DecorationImage(
@@ -367,9 +389,15 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Text(
           '$location • $time',
-          style: const TextStyle(color: Colors.grey, fontSize: 12),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 12,
+          ),
         ),
-        trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+        trailing: Icon(
+          Icons.chevron_right,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }

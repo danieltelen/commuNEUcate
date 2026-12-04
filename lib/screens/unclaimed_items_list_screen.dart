@@ -6,7 +6,8 @@ class UnclaimedItemsListScreen extends StatefulWidget {
   const UnclaimedItemsListScreen({super.key});
 
   @override
-  State<UnclaimedItemsListScreen> createState() => _UnclaimedItemsListScreenState();
+  State<UnclaimedItemsListScreen> createState() =>
+      _UnclaimedItemsListScreenState();
 }
 
 class _UnclaimedItemsListScreenState extends State<UnclaimedItemsListScreen> {
@@ -51,15 +52,21 @@ class _UnclaimedItemsListScreenState extends State<UnclaimedItemsListScreen> {
       return;
     }
 
-    final terms = query.toLowerCase().split(' ').where((t) => t.isNotEmpty).toList();
+    final terms = query
+        .toLowerCase()
+        .split(' ')
+        .where((t) => t.isNotEmpty)
+        .toList();
     setState(() {
       _filteredItems = _allItems.where((item) {
         final name = (item['item_name'] ?? '').toString().toLowerCase();
         final tags = (item['tags'] ?? '').toString().toLowerCase();
         final loc = (item['location_found'] ?? '').toString().toLowerCase();
 
-        return terms.any((term) =>
-            name.contains(term) || tags.contains(term) || loc.contains(term));
+        return terms.any(
+          (term) =>
+              name.contains(term) || tags.contains(term) || loc.contains(term),
+        );
       }).toList();
     });
   }
@@ -67,16 +74,16 @@ class _UnclaimedItemsListScreenState extends State<UnclaimedItemsListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF07070E),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF07070E),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
         title: const Text('Unclaimed Items'),
         leading: Padding(
           padding: const EdgeInsets.all(8.0),
           child: Container(
             decoration: BoxDecoration(
-              color: const Color(0xFF111120),
+              color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(12),
             ),
             child: IconButton(
@@ -87,7 +94,9 @@ class _UnclaimedItemsListScreenState extends State<UnclaimedItemsListScreen> {
         ),
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF7C6AFF)))
+          ? const Center(
+              child: CircularProgressIndicator(color: Color(0xFF7C6AFF)),
+            )
           : Column(
               children: [
                 Padding(
@@ -97,9 +106,12 @@ class _UnclaimedItemsListScreenState extends State<UnclaimedItemsListScreen> {
                     onChanged: _onSearchChanged,
                     decoration: InputDecoration(
                       hintText: 'Search unclaimed items...',
-                      prefixIcon: const Icon(Icons.search, color: Colors.grey),
+                      prefixIcon: Icon(
+                        Icons.search,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                       filled: true,
-                      fillColor: const Color(0xFF111120),
+                      fillColor: Theme.of(context).colorScheme.surface,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
                         borderSide: BorderSide.none,
@@ -109,13 +121,26 @@ class _UnclaimedItemsListScreenState extends State<UnclaimedItemsListScreen> {
                 ),
                 Expanded(
                   child: _filteredItems.isEmpty
-                      ? const Center(
+                      ? Center(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey),
+                              Icon(
+                                Icons.inventory_2_outlined,
+                                size: 64,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
                               SizedBox(height: 16),
-                              Text('No unclaimed items found', style: TextStyle(color: Colors.grey)),
+                              Text(
+                                'No unclaimed items found',
+                                style: TextStyle(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
                             ],
                           ),
                         )
@@ -125,7 +150,7 @@ class _UnclaimedItemsListScreenState extends State<UnclaimedItemsListScreen> {
                           itemBuilder: (context, index) {
                             final item = _filteredItems[index];
                             return Card(
-                              color: const Color(0xFF111120),
+                              color: Theme.of(context).colorScheme.surface,
                               margin: const EdgeInsets.only(bottom: 12),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
@@ -138,7 +163,10 @@ class _UnclaimedItemsListScreenState extends State<UnclaimedItemsListScreen> {
                                 onTap: () async {
                                   await Navigator.push(
                                     context,
-                                    MaterialPageRoute(builder: (context) => ItemDetailsScreen(item: item)),
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          ItemDetailsScreen(item: item),
+                                    ),
                                   );
                                   _fetchUnclaimedItems(); // Refresh on pop back
                                 },
@@ -147,21 +175,64 @@ class _UnclaimedItemsListScreenState extends State<UnclaimedItemsListScreen> {
                                   width: 60,
                                   height: 60,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF07070E),
+                                    color: Theme.of(
+                                      context,
+                                    ).scaffoldBackgroundColor,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   clipBehavior: Clip.hardEdge,
                                   child: item['image_url'] != null
-                                      ? Image.network(item['image_url'], fit: BoxFit.cover, errorBuilder: (_,_,_) => const Icon(Icons.broken_image, color: Colors.grey))
-                                      : const Icon(Icons.image, color: Colors.grey),
+                                      ? Image.network(
+                                          item['image_url'],
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, _, _) => Icon(
+                                            Icons.broken_image,
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
+                                          ),
+                                        )
+                                      : Icon(
+                                          Icons.image,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
+                                        ),
                                 ),
-                                title: Text(item['item_name'] ?? 'Unknown Item', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                                title: Text(
+                                  item['item_name'] ?? 'Unknown Item',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color:
+                                        (Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? Colors.white
+                                        : Theme.of(
+                                            context,
+                                          ).colorScheme.onSurface),
+                                  ),
+                                ),
                                 subtitle: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     const SizedBox(height: 4),
-                                    Text('Location: ${item['location_found'] ?? 'Unknown'}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
-                                    Text('Found: ${item['date_found'] ?? 'Unknown'}', style: const TextStyle(color: Color(0xFFA99BFF), fontSize: 11, fontWeight: FontWeight.bold)),
+                                    Text(
+                                      'Location: ${item['location_found'] ?? 'Unknown'}',
+                                      style: TextStyle(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    Text(
+                                      'Found: ${item['date_found'] ?? 'Unknown'}',
+                                      style: const TextStyle(
+                                        color: Color(0xFFA99BFF),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ],
                                 ),
                                 isThreeLine: true,

@@ -23,36 +23,34 @@ class _AdminLayoutState extends State<AdminLayout> {
 
     if (isDesktop) {
       return Scaffold(
-        backgroundColor: const Color(0xFF07070E),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: Row(
           children: [
-            _buildSidebar(),
-            Expanded(
-              child: _buildBody(),
-            ),
+            _buildSidebar(context),
+            Expanded(child: _buildBody()),
           ],
         ),
       );
     } else {
-      return _buildMobileLayout();
+      return _buildMobileLayout(context);
     }
   }
 
-  Widget _buildSidebar() {
+  Widget _buildSidebar(BuildContext context) {
     return Container(
       width: 260,
-      color: const Color(0xFF111120),
+      color: Theme.of(context).colorScheme.surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(24, 40, 24, 32),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 40, 24, 32),
             child: Text(
               'CommuNEUcate\nAdmin Portal',
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.onSurface,
                 height: 1.3,
               ),
             ),
@@ -60,19 +58,52 @@ class _AdminLayoutState extends State<AdminLayout> {
           Expanded(
             child: ListView(
               children: [
-                _buildSidebarItem(Icons.dashboard_outlined, Icons.dashboard, 'Dashboard', 0),
-                _buildSidebarItem(Icons.verified_outlined, Icons.verified, 'Approvals', 1),
-                _buildSidebarItem(Icons.qr_code_scanner, Icons.qr_code_scanner, 'Scan QR', 2),
-                _buildSidebarItem(Icons.gavel_outlined, Icons.gavel, 'Disputes', 3),
-                _buildSidebarItem(Icons.admin_panel_settings_outlined, Icons.admin_panel_settings, 'Settings', 4),
+                _buildSidebarItem(
+                  context,
+                  Icons.dashboard_outlined,
+                  Icons.dashboard,
+                  'Dashboard',
+                  0,
+                ),
+                _buildSidebarItem(
+                  context,
+                  Icons.verified_outlined,
+                  Icons.verified,
+                  'Approvals',
+                  1,
+                ),
+                _buildSidebarItem(
+                  context,
+                  Icons.qr_code_scanner,
+                  Icons.qr_code_scanner,
+                  'Scan QR',
+                  2,
+                ),
+                _buildSidebarItem(
+                  context,
+                  Icons.gavel_outlined,
+                  Icons.gavel,
+                  'Disputes',
+                  3,
+                ),
+                _buildSidebarItem(
+                  context,
+                  Icons.admin_panel_settings_outlined,
+                  Icons.admin_panel_settings,
+                  'Settings',
+                  4,
+                ),
               ],
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(24.0),
             child: Text(
               'Version 1.0 (Web)',
-              style: TextStyle(color: Colors.grey, fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
           ),
         ],
@@ -80,7 +111,13 @@ class _AdminLayoutState extends State<AdminLayout> {
     );
   }
 
-  Widget _buildSidebarItem(IconData iconOutlined, IconData iconFilled, String label, int index) {
+  Widget _buildSidebarItem(
+    BuildContext context,
+    IconData iconOutlined,
+    IconData iconFilled,
+    String label,
+    int index,
+  ) {
     final isSelected = _currentIndex == index;
     return InkWell(
       onTap: () => setState(() => _currentIndex = index),
@@ -88,7 +125,9 @@ class _AdminLayoutState extends State<AdminLayout> {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF0FE0B0).withValues(alpha: 0.1) : Colors.transparent,
+          color: isSelected
+              ? const Color(0xFF0FE0B0).withValues(alpha: 0.1)
+              : Colors.transparent,
           border: Border(
             left: BorderSide(
               color: isSelected ? const Color(0xFF0FE0B0) : Colors.transparent,
@@ -100,7 +139,9 @@ class _AdminLayoutState extends State<AdminLayout> {
           children: [
             Icon(
               isSelected ? iconFilled : iconOutlined,
-              color: isSelected ? const Color(0xFF0FE0B0) : Colors.grey,
+              color: isSelected
+                  ? const Color(0xFF0FE0B0)
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
               size: 24,
             ),
             const SizedBox(width: 16),
@@ -108,7 +149,9 @@ class _AdminLayoutState extends State<AdminLayout> {
               label,
               style: TextStyle(
                 fontSize: 16,
-                color: isSelected ? const Color(0xFF0FE0B0) : Colors.grey,
+                color: isSelected
+                    ? const Color(0xFF0FE0B0)
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
               ),
             ),
@@ -118,11 +161,11 @@ class _AdminLayoutState extends State<AdminLayout> {
     );
   }
 
-  Widget _buildMobileLayout() {
+  Widget _buildMobileLayout(BuildContext context) {
     return Scaffold(
       body: _buildBody(),
       bottomNavigationBar: BottomAppBar(
-        color: const Color(0xFF111120),
+        color: Theme.of(context).colorScheme.surface,
         shape: const CircularNotchedRectangle(),
         notchMargin: 8,
         child: Padding(
@@ -130,11 +173,35 @@ class _AdminLayoutState extends State<AdminLayout> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildNavItem(Icons.dashboard_outlined, Icons.dashboard, 'Dashboard', 0),
-              _buildNavItem(Icons.verified_outlined, Icons.verified, 'Approvals', 1),
+              _buildNavItem(
+                context,
+                Icons.dashboard_outlined,
+                Icons.dashboard,
+                'Dashboard',
+                0,
+              ),
+              _buildNavItem(
+                context,
+                Icons.verified_outlined,
+                Icons.verified,
+                'Approvals',
+                1,
+              ),
               const SizedBox(width: 48), // Space for FAB
-              _buildNavItem(Icons.gavel_outlined, Icons.gavel, 'Disputes', 3),
-              _buildNavItem(Icons.admin_panel_settings_outlined, Icons.admin_panel_settings, 'Settings', 4),
+              _buildNavItem(
+                context,
+                Icons.gavel_outlined,
+                Icons.gavel,
+                'Disputes',
+                3,
+              ),
+              _buildNavItem(
+                context,
+                Icons.admin_panel_settings_outlined,
+                Icons.admin_panel_settings,
+                'Settings',
+                4,
+              ),
             ],
           ),
         ),
@@ -146,13 +213,23 @@ class _AdminLayoutState extends State<AdminLayout> {
           backgroundColor: const Color(0xFF0FE0B0),
           onPressed: () => setState(() => _currentIndex = 2),
           elevation: 0,
-          child: const Icon(Icons.qr_code_scanner, color: Color(0xFF07070E), size: 28),
+          child: Icon(
+            Icons.qr_code_scanner,
+            color: Theme.of(context).colorScheme.onSecondary,
+            size: 28,
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildNavItem(IconData iconOutlined, IconData iconFilled, String label, int index) {
+  Widget _buildNavItem(
+    BuildContext context,
+    IconData iconOutlined,
+    IconData iconFilled,
+    String label,
+    int index,
+  ) {
     final isSelected = _currentIndex == index;
     return InkWell(
       onTap: () => setState(() => _currentIndex = index),
@@ -165,7 +242,9 @@ class _AdminLayoutState extends State<AdminLayout> {
           children: [
             Icon(
               isSelected ? iconFilled : iconOutlined,
-              color: isSelected ? const Color(0xFF0FE0B0) : Colors.grey,
+              color: isSelected
+                  ? const Color(0xFF0FE0B0)
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
               size: 24,
             ),
             const SizedBox(height: 2),
@@ -173,7 +252,9 @@ class _AdminLayoutState extends State<AdminLayout> {
               label,
               style: TextStyle(
                 fontSize: 10,
-                color: isSelected ? const Color(0xFF0FE0B0) : Colors.grey,
+                color: isSelected
+                    ? const Color(0xFF0FE0B0)
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
               ),
             ),
