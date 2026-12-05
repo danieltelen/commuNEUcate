@@ -222,6 +222,12 @@ async function submitClaim(event) {
   const proof = form.elements.proof.files[0];
   const reportId = values.get('report_id');
   if (!session?.user) { openAuth('login', 'Sign in to submit this claim.'); return; }
+  if (!String(values.get('security_answer') || '').trim()) {
+    message.textContent = 'Enter your answer to the security question.';
+    message.classList.add('error');
+    form.elements.security_answer?.focus();
+    return;
+  }
   if (!proof || !proof.type.startsWith('image/')) {
     message.textContent = 'Choose an image file as proof of ownership.';
     message.classList.add('error');
@@ -309,8 +315,8 @@ function renderReportForm(report = null) {
   root.innerHTML = `<section class="form-page"><button class="back-link" data-page="browse">← Back to found items</button><div class="form-page-heading"><span class="section-kicker">${report ? 'UPDATE YOUR SUBMISSION' : 'HELP RETURN AN ITEM'}</span><h1>${report ? 'Update & resubmit' : 'Report a found item'}</h1><p>${report ? 'Make the requested changes and send your item back for review.' : 'Share a few details so its owner can find it.'}</p></div>${report?.review_note ? `<div class="review-note"><strong>Admin feedback</strong><p>${esc(report.review_note)}</p></div>` : ''}
       <form id="user-report-form" class="report-form"><input type="hidden" name="report_id" value="${report ? esc(report.id) : ''}" />
         <section class="surface-card form-card"><h2>Item photo</h2><label class="upload-box" for="item-photo"><span id="photo-name">${report?.image_url ? 'Photo uploaded — choose a replacement' : '＋ &nbsp; Add a photo (optional)'}</span><input id="item-photo" name="image" type="file" accept="image/*" /></label></section>
-        <section class="surface-card form-card"><h2>Item details</h2><div class="field-grid"><label class="field">ITEM NAME<input name="item_name" required maxlength="120" value="${esc(report?.item_name || '')}" placeholder="What did you find?" /></label><label class="field">CATEGORY<select name="category" required><option value="">Select a category</option>${categories.slice(1).map(category => `<option${report?.category === category ? ' selected' : ''}>${category}</option>`).join('')}</select></label><label class="field">LOCATION FOUND<input name="location_found" required maxlength="160" value="${esc(report?.location_found || '')}" placeholder="Where did you find it?" /></label><label class="field">DATE FOUND<input name="date_found" type="date" required value="${esc(report?.date_found || new Date().toISOString().slice(0,10))}" /></label><label class="field full">DESCRIPTION<textarea name="description" maxlength="1000" placeholder="Add details that will help identify the item">${esc(report?.description || '')}</textarea></label><div class="field full tag-editor"><label for="tag-entry">TAGS</label><div id="tag-list" class="tag-chip-list" aria-label="Current tags"></div><div class="tag-entry-row"><input id="tag-entry" type="text" maxlength="32" autocomplete="off" placeholder="Add a tag, such as blue or backpack" /><button id="tag-add" class="secondary-button" type="button">Add tag</button></div><input name="tags" id="tags-value" type="hidden" value="${esc(report?.tags || '')}" /><p id="tag-analysis-status" class="tag-analysis-status" role="status" aria-live="polite">Choose a photo for AI tag suggestions, or add tags manually.</p></div></div></section>
-        <section class="surface-card form-card"><h2>Claim verification</h2><div class="field-grid"><label class="field">SECURITY QUESTION<input name="security_question" required value="${esc(report?.security_question || '')}" placeholder="A detail only the owner would know" /></label><label class="field">EXPECTED ANSWER<input name="expected_answer" required placeholder="Private — only shown to admins" /></label></div></section>
+        <section class="surface-card form-card"><h2>Item details</h2><div class="field-grid"><label class="field">ITEM NAME <span class="req" aria-hidden="true">*</span><input name="item_name" required maxlength="120" value="${esc(report?.item_name || '')}" placeholder="What did you find?" /></label><label class="field">CATEGORY <span class="req" aria-hidden="true">*</span><select name="category" required><option value="">Select a category</option>${categories.slice(1).map(category => `<option${report?.category === category ? ' selected' : ''}>${category}</option>`).join('')}</select></label><label class="field">LOCATION FOUND <span class="req" aria-hidden="true">*</span><input name="location_found" required maxlength="160" value="${esc(report?.location_found || '')}" placeholder="Where did you find it?" /></label><label class="field">DATE FOUND <span class="req" aria-hidden="true">*</span><input name="date_found" type="date" required value="${esc(report?.date_found || new Date().toISOString().slice(0,10))}" /></label><label class="field full">DESCRIPTION<textarea name="description" maxlength="1000" placeholder="Add details that will help identify the item">${esc(report?.description || '')}</textarea></label><div class="field full tag-editor"><label for="tag-entry">TAGS</label><div id="tag-list" class="tag-chip-list" aria-label="Current tags"></div><div class="tag-entry-row"><input id="tag-entry" type="text" maxlength="32" autocomplete="off" placeholder="Add a tag, such as blue or backpack" /><button id="tag-add" class="secondary-button" type="button">Add tag</button></div><input name="tags" id="tags-value" type="hidden" value="${esc(report?.tags || '')}" /><p id="tag-analysis-status" class="tag-analysis-status" role="status" aria-live="polite">Choose a photo for AI tag suggestions, or add tags manually.</p></div></div></section>
+        <section class="surface-card form-card"><h2>Claim verification</h2><div class="field-grid"><label class="field">SECURITY QUESTION <span class="req" aria-hidden="true">*</span><input name="security_question" required value="${esc(report?.security_question || '')}" placeholder="A detail only the owner would know" /></label><label class="field">EXPECTED ANSWER <span class="req" aria-hidden="true">*</span><input name="expected_answer" required placeholder="Private — only shown to admins" /></label></div></section>
         <p id="report-message" class="message" role="status"></p><button id="report-submit" class="primary-button submit-report" type="submit">${report ? 'Resubmit for review' : 'Submit report'}</button>
       </form></section>`;
   $('[data-page="browse"]', root).addEventListener('click', () => setPage('browse'));
@@ -469,6 +475,14 @@ async function submitUserReport(event) {
   const message = $('#report-message');
   const values = new FormData(form);
   const reportId = values.get('report_id');
+  const requiredFields = ['item_name', 'category', 'location_found', 'date_found', 'security_question', 'expected_answer'];
+  const missingField = requiredFields.find(name => !String(values.get(name) || '').trim());
+  if (missingField) {
+    message.textContent = 'Please fill in all required fields marked with *.';
+    message.classList.add('error');
+    $(`[name="${missingField}"]`, form)?.focus();
+    return;
+  }
   button.disabled = true; button.textContent = 'Submitting…'; message.textContent = ''; message.classList.remove('error');
   let imageUrl = null;
   try {
@@ -614,6 +628,16 @@ $('#auth-form').addEventListener('submit', async event => {
   const password = String(form.get('password'));
   const message = $('#auth-message');
   const button = $('#auth-submit');
+  if (authMode === 'signup' && !String(form.get('full_name') || '').trim()) {
+    message.textContent = 'Enter your full name.';
+    message.classList.add('error');
+    return;
+  }
+  if (!email || !password) {
+    message.textContent = 'Enter your email and password.';
+    message.classList.add('error');
+    return;
+  }
   if (authMode === 'signup' && !isNeuEmail(email)) {
     message.textContent = 'Use your @neu.edu.ph institutional email address to create an account.';
     message.classList.add('error');

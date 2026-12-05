@@ -21,8 +21,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../styles.css?v=15" />
-    <link rel="stylesheet" href="/admin/admin.css?v=15" />
+    <link rel="stylesheet" href="../styles.css?v=16" />
+    <link rel="stylesheet" href="/admin/admin.css?v=16" />
   </head>
   <body class="admin-body">
     <main id="admin-login" class="admin-login">
@@ -59,8 +59,8 @@
         <h1>Sign in</h1>
         <p>Administrator access is verified against shared CommNEUcate profiles.</p>
         <form id="admin-login-form">
-          <label>ADMIN EMAIL<input name="email" type="email" required autocomplete="username" placeholder="admin@neu.edu.ph" /></label>
-          <label>PASSWORD
+          <label>ADMIN EMAIL <span class="req" aria-hidden="true">*</span><input name="email" type="email" required autocomplete="username" placeholder="admin@neu.edu.ph" /></label>
+          <label>PASSWORD <span class="req" aria-hidden="true">*</span>
             <span class="password-field">
               <input name="password" type="password" required autocomplete="current-password" />
               <button type="button" class="password-toggle" aria-label="Show password" aria-pressed="false" title="Show password">
@@ -91,7 +91,7 @@
       <form id="password-reset-form">
         <h2>Set a new password</h2>
         <p>Choose a new password for your admin account.</p>
-        <label>NEW PASSWORD
+        <label>NEW PASSWORD <span class="req" aria-hidden="true">*</span>
           <span class="password-field">
             <input name="password" type="password" minlength="10" required autocomplete="new-password" />
             <button type="button" class="password-toggle" aria-label="Show password" aria-pressed="false" title="Show password">
@@ -261,7 +261,7 @@
       <form id="reject-form">
         <h2>Return report for correction</h2>
         <p>Give the reporter a clear reason so they can update and resubmit it.</p>
-        <label>REVIEW NOTE<textarea name="review_note" rows="4" required maxlength="800" placeholder="What needs to be corrected?"></textarea></label>
+        <label>REVIEW NOTE <span class="req" aria-hidden="true">*</span><textarea name="review_note" rows="4" required maxlength="800" placeholder="What needs to be corrected?"></textarea></label>
         <div class="dialog-actions"><button type="button" class="admin-secondary" id="cancel-reject">Cancel</button><button type="submit" class="admin-danger">Reject report</button></div>
       </form>
     </dialog>
@@ -272,7 +272,7 @@
         <h2 id="action-confirm-title">Confirm moderation action</h2>
         <p id="action-confirm-desc">Provide a clear reason. This action will be recorded in the admin audit log.</p>
         <div id="action-confirm-warning" class="admin-confirm-warning hidden"></div>
-        <label>REASON (REQUIRED)
+        <label>REASON (REQUIRED) <span class="req" aria-hidden="true">*</span>
           <textarea id="action-confirm-reason" name="reason" rows="3" required minlength="3" maxlength="500" placeholder="Enter reason for audit log (min. 3 characters)..."></textarea>
         </label>
         <div class="dialog-actions">
@@ -286,7 +286,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
-    <script type="module" src="../theme.js?v=15"></script>
-    <script type="module" src="/admin/admin.js?v=15"></script>
+    <script type="module" src="../theme.js?v=16"></script>
+    <script type="module" src="/admin/admin.js?v=16"></script>
   </body>
 </html>

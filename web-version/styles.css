@@ -760,3 +760,9 @@ textarea:focus-visible,
 .password-toggle[aria-pressed="true"] .eye-closed {
   display: block;
 }
+
+.req {
+  color: var(--danger);
+  margin-left: 3px;
+  font-weight: 700;
+}
