@@ -21,8 +21,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../styles.css?v=14" />
-    <link rel="stylesheet" href="/admin/admin.css?v=14" />
+    <link rel="stylesheet" href="../styles.css?v=15" />
+    <link rel="stylesheet" href="/admin/admin.css?v=15" />
   </head>
   <body class="admin-body">
     <main id="admin-login" class="admin-login">
@@ -60,7 +60,23 @@
         <p>Administrator access is verified against shared CommNEUcate profiles.</p>
         <form id="admin-login-form">
           <label>ADMIN EMAIL<input name="email" type="email" required autocomplete="username" placeholder="admin@neu.edu.ph" /></label>
-          <label>PASSWORD<input name="password" type="password" required autocomplete="current-password" /></label>
+          <label>PASSWORD
+            <span class="password-field">
+              <input name="password" type="password" required autocomplete="current-password" />
+              <button type="button" class="password-toggle" aria-label="Show password" aria-pressed="false" title="Show password">
+                <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                  <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                  <line x1="2" x2="22" y1="2" y2="22" />
+                </svg>
+              </button>
+            </span>
+          </label>
           <p id="admin-login-message" class="admin-message" role="status"></p>
           <button class="admin-primary" type="submit">Sign in to Admin</button>
         </form>
@@ -75,7 +91,23 @@
       <form id="password-reset-form">
         <h2>Set a new password</h2>
         <p>Choose a new password for your admin account.</p>
-        <label>NEW PASSWORD<input name="password" type="password" minlength="10" required autocomplete="new-password" /></label>
+        <label>NEW PASSWORD
+          <span class="password-field">
+            <input name="password" type="password" minlength="10" required autocomplete="new-password" />
+            <button type="button" class="password-toggle" aria-label="Show password" aria-pressed="false" title="Show password">
+              <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                <line x1="2" x2="22" y1="2" y2="22" />
+              </svg>
+            </button>
+          </span>
+        </label>
         <p id="password-reset-message" class="admin-message" role="status"></p>
         <div class="dialog-actions"><button class="admin-primary" type="submit">Save new password</button></div>
       </form>
@@ -254,7 +286,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
-    <script type="module" src="../theme.js?v=14"></script>
-    <script type="module" src="/admin/admin.js?v=14"></script>
+    <script type="module" src="../theme.js?v=15"></script>
+    <script type="module" src="/admin/admin.js?v=15"></script>
   </body>
 </html>

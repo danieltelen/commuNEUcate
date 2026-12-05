@@ -1020,6 +1020,18 @@ function renderAuditLog(auditLogs) {
   paintAudit();
 }
 
+$$('.password-toggle').forEach(button => {
+  button.addEventListener('click', () => {
+    const input = button.closest('.password-field')?.querySelector('input');
+    if (!input) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    button.setAttribute('aria-pressed', String(show));
+    button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    button.title = show ? 'Hide password' : 'Show password';
+  });
+});
+
 $$('[data-view]').forEach(button => button.addEventListener('click', () => renderView(button.dataset.view)));
 $('#admin-refresh').addEventListener('click', () => renderView(currentView));
 $('#admin-logout').addEventListener('click', () => supabase.auth.signOut());

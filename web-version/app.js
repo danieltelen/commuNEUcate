@@ -563,6 +563,18 @@ function updateAuthMode(description = '') {
   $('#auth-message').textContent = '';
 }
 
+$$('.password-toggle').forEach(button => {
+  button.addEventListener('click', () => {
+    const input = button.closest('.password-field')?.querySelector('input');
+    if (!input) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    button.setAttribute('aria-pressed', String(show));
+    button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    button.title = show ? 'Hide password' : 'Show password';
+  });
+});
+
 $('#auth-open').addEventListener('click', () => openAuth());
 $('#auth-toggle').addEventListener('click', () => { authMode = authMode === 'login' ? 'signup' : 'login'; updateAuthMode(); });
 $('#google-login').addEventListener('click', async () => {
