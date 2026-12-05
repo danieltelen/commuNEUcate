@@ -279,8 +279,12 @@ async function submitClaim(event) {
 
 async function requireApprovedAccess() {
   if (!session?.user) { openAuth('login', 'Sign in with your NEU account to continue.'); return false; }
-  const { data, error } = await supabase.from('profiles').select('role,account_status').eq('id',session.user.id).maybeSingle();
+  const { data, error } = await supabase.from('profiles').select('role,account_status,deleted_at').eq('id',session.user.id).maybeSingle();
   if (error || !data) { toast('Your account profile is not ready. Try again later.',true); return false; }
+  if (data.deleted_at || data.account_status === 'suspended') {
+    toast('Your account has been suspended or removed. Contact an administrator.', true);
+    return false;
+  }
   if (data.role !== 'admin' && data.account_status !== 'approved') {
     toast(data.account_status === 'denied' ? 'Your account was not approved. Contact an administrator.' : 'Your account is waiting for administrator approval.');
     return false;
