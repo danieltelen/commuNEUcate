@@ -171,45 +171,37 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 32),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final reportAction = _buildActionCard(
-                'Found Something?',
-                'Report a found item',
-                Icons.camera_alt_outlined,
-                const Color(0xFF7C6AFF),
-                () => widget.onNavigate?.call(2),
-              );
-              final searchAction = _buildActionCard(
-                'Lost Something?',
-                'Search & claim items',
-                Icons.search,
-                const Color(0xFF0FE0B0),
-                () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const FindItemScreen(),
+          const SizedBox(height: 16),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _buildActionCard(
+                    'Found Something?',
+                    'Report a found item',
+                    Icons.camera_alt_outlined,
+                    const Color(0xFF7C6AFF),
+                    () => widget.onNavigate?.call(2),
                   ),
                 ),
-              );
-              if (constraints.maxWidth < 520) {
-                return Column(
-                  children: [
-                    reportAction,
-                    const SizedBox(height: 12),
-                    searchAction,
-                  ],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(child: reportAction),
-                  const SizedBox(width: 16),
-                  Expanded(child: searchAction),
-                ],
-              );
-            },
+                const SizedBox(width: 16),
+                Expanded(
+                  child: _buildActionCard(
+                    'Lost Something?',
+                    'Search & claim items',
+                    Icons.search,
+                    const Color(0xFF0FE0B0),
+                    () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const FindItemScreen(),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 32),
           Row(
@@ -339,7 +331,9 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 16),
             Text(
               title,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             ),
             const SizedBox(height: 4),
             Text(
