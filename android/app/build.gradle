@@ -31,6 +31,9 @@ android {
         release {
             // Keep the existing debug signing setup for local release builds.
             signingConfig signingConfigs.debug
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }

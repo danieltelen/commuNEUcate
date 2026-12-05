@@ -17,8 +17,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _firstName = 'User';
   String _email = 'user@example.com';
   String? _avatarUrl;
-  int _itemsReported = 0;
-  int _itemsClaimed = 0;
   List<dynamic> _myClaims = [];
   List<dynamic> _myReports = [];
   bool _isLoading = true;
@@ -68,15 +66,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             .select('*, reports(item_name)')
             .eq('claimer_id', user.id);
 
-        int reported = reports.length;
-        int claimed = claims.where((c) => c['status'] == 'approved').length;
-
         if (mounted) {
           setState(() {
             _myClaims = claims;
             _myReports = reports;
-            _itemsReported = reported;
-            _itemsClaimed = claimed;
             _isLoading = false;
           });
         }

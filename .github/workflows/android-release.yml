@@ -67,7 +67,7 @@ jobs:
           else
             build_name="$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)"
           fi
-          flutter build apk --release \
+          flutter build apk --release --no-shrink \
             --build-name="$build_name" \
             --build-number="$GITHUB_RUN_NUMBER"
 

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -21,10 +20,8 @@ class _AdminScanScreenState extends State<AdminScanScreen>
     facing: CameraFacing.back,
     detectionSpeed: DetectionSpeed.noDuplicates,
     formats: const [BarcodeFormat.qrCode],
-    useNewCameraSelector: true,
   );
   StreamSubscription<BarcodeCapture>? _barcodeSubscription;
-  final ImagePicker _imagePicker = ImagePicker();
   CameraFacing _facing = CameraFacing.back;
   bool _isProcessing = false;
   bool _isStarting = false;
@@ -69,14 +66,6 @@ class _AdminScanScreenState extends State<AdminScanScreen>
     await _startWithFallback();
   }
 
-  Future<void> _switchCamera() async {
-    if (!mounted || _isStarting) return;
-    _facing = _facing == CameraFacing.back
-        ? CameraFacing.front
-        : CameraFacing.back;
-    await _restartScanner();
-  }
-
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!_controller.value.isInitialized) return;
@@ -92,57 +81,6 @@ class _AdminScanScreenState extends State<AdminScanScreen>
         unawaited(_barcodeSubscription?.cancel());
         _barcodeSubscription = null;
         unawaited(_controller.stop());
-    }
-  }
-
-  Future<void> _scanFromGallery() async {
-    if (_isProcessing) return;
-    final picked = await _imagePicker.pickImage(source: ImageSource.gallery);
-    if (picked == null || !mounted) return;
-
-    try {
-      final capture = await _controller.analyzeImage(picked.path);
-      if (capture == null || capture.barcodes.isEmpty) {
-        _showError('No QR code found in the selected image.');
-        return;
-      }
-      await _handleRawCode(capture.barcodes.first.rawValue ?? '');
-    } catch (_) {
-      _showError('Could not read QR code from that image.');
-    }
-  }
-
-  Future<void> _enterCodeManually() async {
-    if (_isProcessing) return;
-    final textController = TextEditingController();
-    final entered = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        title: const Text('Enter Claim QR / Report ID'),
-        content: TextField(
-          controller: textController,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'e.g. CLAIM:12 or 12',
-          ),
-          onSubmitted: (value) => Navigator.pop(dialogContext, value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, textController.text),
-            child: const Text('Look up'),
-          ),
-        ],
-      ),
-    );
-    textController.dispose();
-    if (entered != null && entered.trim().isNotEmpty && mounted) {
-      await _handleRawCode(entered.trim());
     }
   }
 
@@ -253,17 +191,18 @@ class _AdminScanScreenState extends State<AdminScanScreen>
     }
     if (!mounted) return;
 
+    final stateContext = context;
     await showDialog<void>(
-      context: context,
+      context: stateContext,
       barrierDismissible: false,
       builder: (dialogContext) {
         bool submitting = false;
         return StatefulBuilder(
-          builder: (context, setDialogState) {
-            final onSurface = Theme.of(context).colorScheme.onSurface;
-            final onVariant = Theme.of(context).colorScheme.onSurfaceVariant;
+          builder: (innerContext, setDialogState) {
+            final onSurface = Theme.of(innerContext).colorScheme.onSurface;
+            final onVariant = Theme.of(innerContext).colorScheme.onSurfaceVariant;
             return AlertDialog(
-              backgroundColor: Theme.of(context).colorScheme.surface,
+              backgroundColor: Theme.of(innerContext).colorScheme.surface,
               title: Text(
                 'Claim Validation — ${report['item_name'] ?? 'Item'}',
                 style: TextStyle(color: onSurface, fontWeight: FontWeight.bold),
@@ -337,11 +276,11 @@ class _AdminScanScreenState extends State<AdminScanScreen>
                                 .eq('id', claimId);
                             if (dialogContext.mounted) Navigator.pop(dialogContext);
                             if (mounted) {
-                              showTopToast(context, 'Claim rejected. Item returned to unclaimed.');
+                              showTopToast(stateContext, 'Claim rejected. Item returned to unclaimed.');
                             }
                           } catch (e) {
-                            setDialogState(() => submitting = false);
-                            if (mounted) showTopToast(context, 'Error rejecting claim: $e');
+                            if (innerContext.mounted) setDialogState(() => submitting = false);
+                            if (mounted) showTopToast(stateContext, 'Error rejecting claim: $e');
                           }
                         },
                   child: const Text('Reject', style: TextStyle(color: Colors.redAccent)),
@@ -368,11 +307,11 @@ class _AdminScanScreenState extends State<AdminScanScreen>
                                 .eq('id', claimId);
                             if (dialogContext.mounted) Navigator.pop(dialogContext);
                             if (mounted) {
-                              showTopToast(context, 'Claim approved! Item marked as claimed.');
+                              showTopToast(stateContext, 'Claim approved! Item marked as claimed.');
                             }
                           } catch (e) {
-                            setDialogState(() => submitting = false);
-                            if (mounted) showTopToast(context, 'Error approving claim: $e');
+                            if (innerContext.mounted) setDialogState(() => submitting = false);
+                            if (mounted) showTopToast(stateContext, 'Error approving claim: $e');
                           }
                         },
                   child: submitting
@@ -428,21 +367,6 @@ class _AdminScanScreenState extends State<AdminScanScreen>
         automaticallyImplyLeading: false,
         actions: [
           IconButton(
-            tooltip: 'Enter Claim ID',
-            icon: const Icon(Icons.keyboard_outlined),
-            onPressed: _enterCodeManually,
-          ),
-          IconButton(
-            tooltip: 'Scan QR from gallery',
-            icon: const Icon(Icons.photo_library_outlined),
-            onPressed: _scanFromGallery,
-          ),
-          IconButton(
-            tooltip: 'Switch camera',
-            icon: const Icon(Icons.cameraswitch_outlined),
-            onPressed: _switchCamera,
-          ),
-          IconButton(
             tooltip: 'Toggle flash',
             icon: const Icon(Icons.flash_on_outlined),
             onPressed: () => _controller.toggleTorch(),
@@ -487,46 +411,27 @@ class _AdminScanScreenState extends State<AdminScanScreen>
                       Text(
                         error.errorCode == MobileScannerErrorCode.permissionDenied
                             ? 'Allow camera access for CommNEUcate, then try again.'
-                            : 'Close other apps using the camera, switch camera, or pick a QR image.\n($errorText)',
+                            : 'Close other apps using the camera, then try again.\n($errorText)',
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: Colors.white70, fontSize: 13),
                       ),
                       const SizedBox(height: 18),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        alignment: WrapAlignment.center,
-                        children: [
-                          if (error.errorCode == MobileScannerErrorCode.permissionDenied)
-                            ElevatedButton.icon(
-                              onPressed: () async {
-                                await openAppSettings();
-                                await _restartScanner();
-                              },
-                              icon: const Icon(Icons.settings),
-                              label: const Text('App Settings'),
-                            ),
-                          ElevatedButton.icon(
-                            onPressed: _restartScanner,
-                            icon: const Icon(Icons.refresh),
-                            label: const Text('Try again'),
+                      if (error.errorCode == MobileScannerErrorCode.permissionDenied)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: ElevatedButton.icon(
+                            onPressed: () async {
+                              await openAppSettings();
+                              await _restartScanner();
+                            },
+                            icon: const Icon(Icons.settings),
+                            label: const Text('Open App Settings'),
                           ),
-                          OutlinedButton.icon(
-                            onPressed: _switchCamera,
-                            icon: const Icon(Icons.cameraswitch_outlined),
-                            label: const Text('Switch camera'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: _scanFromGallery,
-                            icon: const Icon(Icons.photo_library_outlined),
-                            label: const Text('Pick QR Image'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: _enterCodeManually,
-                            icon: const Icon(Icons.keyboard_outlined),
-                            label: const Text('Enter ID'),
-                          ),
-                        ],
+                        ),
+                      ElevatedButton.icon(
+                        onPressed: _restartScanner,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Try again'),
                       ),
                     ],
                   ),
