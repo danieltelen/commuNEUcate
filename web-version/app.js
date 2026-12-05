@@ -574,6 +574,20 @@ $('#google-login').addEventListener('click', async () => {
   });
   if (error) { message.textContent = error.message; message.classList.add('error'); }
 });
+async function redirectIfAdmin(user) {
+  if (!user) return false;
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('role,deleted_at')
+    .eq('id', user.id)
+    .maybeSingle();
+  if (!error && data?.role === 'admin' && !data?.deleted_at) {
+    window.location.replace('/admin/');
+    return true;
+  }
+  return false;
+}
+
 $('#auth-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
@@ -593,6 +607,7 @@ $('#auth-form').addEventListener('submit', async event => {
     return;
   }
   $('#auth-dialog').close(); event.currentTarget.reset();
+  if (await redirectIfAdmin(result.data?.user)) return;
   toast('Signed in. Browsing is still available without an account.');
 });
 
@@ -612,12 +627,20 @@ $('#report-success-reports').addEventListener('click', async () => {
 });
 $('#claim-cancel').addEventListener('click', () => $('#claim-dialog').close());
 $('#claim-dialog').addEventListener('click', event => { if (event.target === $('#claim-dialog')) $('#claim-dialog').close(); });
-supabase.auth.onAuthStateChange((_event,nextSession) => {
+supabase.auth.onAuthStateChange(async (event, nextSession) => {
   session = nextSession;
+  if (event === 'SIGNED_IN' && nextSession?.user) {
+    if (await redirectIfAdmin(nextSession.user)) return;
+  }
   renderAccount();
   if (!session && page !== 'browse') { page = 'browse'; renderBrowse(); }
   else if (session && page === 'report') checkAccessAndRenderReport();
   else if (session && page === 'my-reports') checkAccessAndRenderReports();
 });
 const { data: { session: restoredSession } } = await supabase.auth.getSession();
-session = restoredSession; renderAccount(); renderBrowse();
+session = restoredSession;
+const allowPublicView = new URLSearchParams(window.location.search).get('view') === 'public';
+if (!restoredSession?.user || allowPublicView || !(await redirectIfAdmin(restoredSession.user))) {
+  renderAccount();
+  renderBrowse();
+}
