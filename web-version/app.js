@@ -574,18 +574,25 @@ $('#google-login').addEventListener('click', async () => {
   });
   if (error) { message.textContent = error.message; message.classList.add('error'); }
 });
-async function redirectIfAdmin(user) {
-  if (!user) return false;
+const isNeuEmail = email => /^[^@\s]+@neu\.edu\.ph$/i.test(String(email || '').trim());
+
+async function enforceUserOrRedirectAdmin(user) {
+  if (!user) return { redirected: false, allowed: false };
   const { data, error } = await supabase
     .from('profiles')
-    .select('role,deleted_at')
+    .select('role,account_status,deleted_at')
     .eq('id', user.id)
     .maybeSingle();
   if (!error && data?.role === 'admin' && !data?.deleted_at) {
     window.location.replace('/admin/');
-    return true;
+    return { redirected: true, allowed: true };
   }
-  return false;
+  if (!isNeuEmail(user.email)) {
+    await supabase.auth.signOut();
+    toast('Only @neu.edu.ph institutional accounts are allowed.', true);
+    return { redirected: false, allowed: false };
+  }
+  return { redirected: false, allowed: true };
 }
 
 $('#auth-form').addEventListener('submit', async event => {
@@ -595,6 +602,11 @@ $('#auth-form').addEventListener('submit', async event => {
   const password = String(form.get('password'));
   const message = $('#auth-message');
   const button = $('#auth-submit');
+  if (authMode === 'signup' && !isNeuEmail(email)) {
+    message.textContent = 'Use your @neu.edu.ph institutional email address to create an account.';
+    message.classList.add('error');
+    return;
+  }
   button.disabled = true; button.textContent = 'Please wait…'; message.textContent = ''; message.classList.remove('error');
   const result = authMode === 'signup'
     ? await supabase.auth.signUp({email,password,options:{data:{full_name:String(form.get('full_name')).trim()}}})
@@ -607,8 +619,9 @@ $('#auth-form').addEventListener('submit', async event => {
     return;
   }
   $('#auth-dialog').close(); event.currentTarget.reset();
-  if (await redirectIfAdmin(result.data?.user)) return;
-  toast('Signed in. Browsing is still available without an account.');
+  const outcome = await enforceUserOrRedirectAdmin(result.data?.user);
+  if (outcome.redirected || !outcome.allowed) return;
+  toast('Signed in with your NEU account.');
 });
 
 $$('.public-nav-link').forEach(button => button.addEventListener('click', () => setPage(button.dataset.page)));
@@ -630,7 +643,8 @@ $('#claim-dialog').addEventListener('click', event => { if (event.target === $('
 supabase.auth.onAuthStateChange(async (event, nextSession) => {
   session = nextSession;
   if (event === 'SIGNED_IN' && nextSession?.user) {
-    if (await redirectIfAdmin(nextSession.user)) return;
+    const outcome = await enforceUserOrRedirectAdmin(nextSession.user);
+    if (outcome.redirected || !outcome.allowed) return;
   }
   renderAccount();
   if (!session && page !== 'browse') { page = 'browse'; renderBrowse(); }
@@ -640,7 +654,13 @@ supabase.auth.onAuthStateChange(async (event, nextSession) => {
 const { data: { session: restoredSession } } = await supabase.auth.getSession();
 session = restoredSession;
 const allowPublicView = new URLSearchParams(window.location.search).get('view') === 'public';
-if (!restoredSession?.user || allowPublicView || !(await redirectIfAdmin(restoredSession.user))) {
+let stopPublicInit = false;
+if (restoredSession?.user && !allowPublicView) {
+  const outcome = await enforceUserOrRedirectAdmin(restoredSession.user);
+  if (outcome.redirected) stopPublicInit = true;
+  else if (!outcome.allowed) session = null;
+}
+if (!stopPublicInit) {
   renderAccount();
   renderBrowse();
 }
