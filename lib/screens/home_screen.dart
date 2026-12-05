@@ -212,7 +212,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
               TextButton(
-                onPressed: () {},
+                onPressed: () => widget.onNavigate?.call(1),
                 child: const Text(
                   'See all',
                   style: TextStyle(color: Color(0xFF7C6AFF)),

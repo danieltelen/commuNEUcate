@@ -391,11 +391,16 @@ class _ReportScreenState extends State<ReportScreen> {
   Future<void> _submitReport() async {
     _addManualTag();
     if (_image == null ||
-        _itemNameController.text.isEmpty ||
-        _selectedCategory == null) {
+        _itemNameController.text.trim().isEmpty ||
+        _selectedCategory == null ||
+        _locationController.text.trim().isEmpty ||
+        _dateController.text.trim().isEmpty ||
+        _descController.text.trim().isEmpty ||
+        _securityQController.text.trim().isEmpty ||
+        _securityAController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please upload an image and fill required fields'),
+          content: Text('Please fill in all required fields marked with *'),
         ),
       );
       return;
@@ -500,8 +505,37 @@ class _ReportScreenState extends State<ReportScreen> {
     }
   }
 
+  void _showStepError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
+    );
+  }
+
   void _nextStep() {
     _removeOverlay();
+
+    if (_currentStep == 0 && _image == null) {
+      _showStepError('Please upload a photo before continuing.');
+      return;
+    }
+    if (_currentStep == 1 &&
+        (_itemNameController.text.trim().isEmpty ||
+            _selectedCategory == null ||
+            _locationController.text.trim().isEmpty ||
+            _dateController.text.trim().isEmpty)) {
+      _showStepError('Please fill in all required fields marked with *');
+      return;
+    }
+    if (_currentStep == 2 && _descController.text.trim().isEmpty) {
+      _showStepError('Please enter a brief description before continuing.');
+      return;
+    }
+    if (_currentStep == 3 &&
+        (_securityQController.text.trim().isEmpty ||
+            _securityAController.text.trim().isEmpty)) {
+      _showStepError('Please fill in the security question and expected answer.');
+      return;
+    }
 
     if (_currentStep == 4) {
       _submitReport();
@@ -555,16 +589,27 @@ class _ReportScreenState extends State<ReportScreen> {
     int maxLines = 1,
     IconData? prefixIcon,
     String? helperText,
+    bool isRequired = false,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
+        Text.rich(
+          TextSpan(
+            text: label,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
+            children: isRequired
+                ? const [
+                    TextSpan(
+                      text: ' *',
+                      style: TextStyle(color: Colors.redAccent),
+                    ),
+                  ]
+                : const [],
           ),
         ),
         const SizedBox(height: 8),
@@ -770,15 +815,23 @@ class _ReportScreenState extends State<ReportScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      Text(
-                        'Take or Upload Photo',
-                        style: TextStyle(
-                          color:
-                              (Theme.of(context).brightness == Brightness.dark
-                              ? Colors.white
-                              : Theme.of(context).colorScheme.onSurface),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                      Text.rich(
+                        TextSpan(
+                          text: 'Take or Upload Photo',
+                          style: TextStyle(
+                            color:
+                                (Theme.of(context).brightness == Brightness.dark
+                                ? Colors.white
+                                : Theme.of(context).colorScheme.onSurface),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                          children: const [
+                            TextSpan(
+                              text: ' *',
+                              style: TextStyle(color: Colors.redAccent),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -931,16 +984,25 @@ class _ReportScreenState extends State<ReportScreen> {
                 'ITEM NAME / TYPE',
                 'e.g. iPhone 15, Black Wallet...',
                 _itemNameController,
+                isRequired: true,
                 helperText: _aiFilledItemName == null
                     ? null
                     : 'AI suggestion. Review or edit before submitting.',
               ),
-              Text(
-                'CATEGORY',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
+              Text.rich(
+                TextSpan(
+                  text: 'CATEGORY',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  children: const [
+                    TextSpan(
+                      text: ' *',
+                      style: TextStyle(color: Colors.redAccent),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 8),
@@ -1004,12 +1066,14 @@ class _ReportScreenState extends State<ReportScreen> {
                 'Building, area, landmark...',
                 _locationController,
                 prefixIcon: Icons.location_on_outlined,
+                isRequired: true,
               ),
               _buildTextField(
                 'DATE FOUND',
                 '02/05/2026',
                 _dateController,
                 prefixIcon: Icons.calendar_today_outlined,
+                isRequired: true,
               ),
             ],
           ),
@@ -1045,6 +1109,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 'Color, brand, condition, notable features...',
                 _descController,
                 maxLines: 4,
+                isRequired: true,
                 helperText: _aiFilledDescription == null
                     ? null
                     : 'AI suggestion. Review or edit before submitting.',
@@ -1084,11 +1149,13 @@ class _ReportScreenState extends State<ReportScreen> {
                 'SECURITY QUESTION',
                 'e.g. What color is the phone case?',
                 _securityQController,
+                isRequired: true,
               ),
               _buildTextField(
                 'EXPECTED ANSWER',
                 'The correct answer...',
                 _securityAController,
+                isRequired: true,
               ),
             ],
           ),

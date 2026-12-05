@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -15,168 +16,205 @@ class AdminScanScreen extends StatefulWidget {
 
 class _AdminScanScreenState extends State<AdminScanScreen>
     with WidgetsBindingObserver {
-  late MobileScannerController controller;
+  MobileScannerController? _controller;
   StreamSubscription<BarcodeCapture>? _barcodeSubscription;
+  final ImagePicker _imagePicker = ImagePicker();
   bool _isProcessing = false;
   bool _hasPermission = false;
-  bool _isStartingCamera = false;
+  bool _checkingPermission = true;
   int _scannerGeneration = 0;
-
-  static MobileScannerController _createScannerController() =>
-      MobileScannerController(
-        autoStart: false,
-        formats: const [BarcodeFormat.qrCode],
-      );
 
   @override
   void initState() {
     super.initState();
-    controller = _createScannerController();
-    _listenForBarcodes();
     WidgetsBinding.instance.addObserver(this);
     _checkPermission();
   }
 
-  void _listenForBarcodes() {
-    _barcodeSubscription = controller.barcodes.listen(_onDetect);
+  MobileScannerController _initController() {
+    final ctrl = MobileScannerController(
+      autoStart: true,
+      detectionSpeed: DetectionSpeed.noDuplicates,
+      formats: const [BarcodeFormat.qrCode],
+    );
+    _barcodeSubscription?.cancel();
+    _barcodeSubscription = ctrl.barcodes.listen(_onDetect);
+    return ctrl;
   }
 
   Future<void> _checkPermission() async {
     final status = await Permission.camera.request();
     if (!mounted) return;
-    setState(() => _hasPermission = status.isGranted);
-    if (status.isGranted) _startScannerAfterBuild();
-  }
-
-  void _startScannerAfterBuild() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted &&
-          _hasPermission &&
-          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-        _startScanner();
-      }
-    });
+    if (status.isGranted) {
+      setState(() {
+        _hasPermission = true;
+        _checkingPermission = false;
+        _controller ??= _initController();
+      });
+    } else {
+      setState(() {
+        _hasPermission = false;
+        _checkingPermission = false;
+      });
+    }
   }
 
   Future<void> _startScanner() async {
-    if (!mounted ||
-        !_hasPermission ||
-        _isStartingCamera ||
-        controller.value.isRunning) {
-      return;
-    }
-
-    _isStartingCamera = true;
+    final ctrl = _controller;
+    if (!mounted || !_hasPermission || ctrl == null) return;
+    if (ctrl.value.isRunning) return;
     try {
-      await controller.start();
-      final error = controller.value.error;
-      if (error != null) debugPrint('Could not start QR scanner: $error');
-    } catch (error, stackTrace) {
-      debugPrint('Could not start QR scanner: $error\n$stackTrace');
-    } finally {
-      _isStartingCamera = false;
+      await ctrl.start();
+    } catch (error) {
+      debugPrint('Could not start QR scanner: $error');
     }
   }
 
   Future<void> _restartScanner() async {
     if (!_hasPermission || !mounted) return;
-
-    final previousController = controller;
+    final previous = _controller;
     await _barcodeSubscription?.cancel();
+    _barcodeSubscription = null;
     if (!mounted) return;
 
     setState(() {
-      controller = _createScannerController();
+      _isProcessing = false;
       _scannerGeneration++;
-      _isStartingCamera = false;
+      _controller = _initController();
     });
-    _listenForBarcodes();
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await previousController.dispose();
-      if (mounted) await _startScanner();
+      await previous?.dispose();
     });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!_hasPermission) return;
+    final ctrl = _controller;
+    if (!_hasPermission || ctrl == null) return;
     if (state == AppLifecycleState.resumed) {
       _startScanner();
     } else if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused) {
-      controller.stop();
+      ctrl.stop();
     }
   }
 
-  void _onDetect(BarcodeCapture capture) async {
-    if (_isProcessing) return;
-    final List<Barcode> barcodes = capture.barcodes;
-    if (barcodes.isNotEmpty) {
-      final String code = barcodes.first.rawValue ?? '';
-      if (code.isNotEmpty) {
-        setState(() => _isProcessing = true);
-        controller.stop();
+  Future<void> _scanFromGallery() async {
+    final ctrl = _controller;
+    if (_isProcessing || ctrl == null) return;
+    final picked = await _imagePicker.pickImage(source: ImageSource.gallery);
+    if (picked == null || !mounted) return;
 
-        try {
-          final normalized = code.startsWith('CLAIM:')
-              ? code.substring(6)
-              : code;
-          final parsedId = int.tryParse(normalized);
+    try {
+      final capture = await ctrl.analyzeImage(picked.path);
+      if (capture == null || capture.barcodes.isEmpty) {
+        _showError('No QR code found in the selected image.');
+        return;
+      }
+      await _handleRawCode(capture.barcodes.first.rawValue ?? '');
+    } catch (_) {
+      _showError('Could not read QR code from that image.');
+    }
+  }
 
-          if (parsedId != null) {
-            final claim = await Supabase.instance.client
-                .from('claims')
-                .select('*, reports(*)')
-                .eq('report_id', parsedId)
-                .eq('status', 'pending')
-                .maybeSingle();
-            if (claim == null) {
-              _showError('No pending claim found for this item.');
-            } else if (mounted) {
-              await _showClaim(claim);
-            }
+  void _onDetect(BarcodeCapture capture) {
+    if (_isProcessing || capture.barcodes.isEmpty) return;
+    final code = (capture.barcodes.first.rawValue ?? '').trim();
+    if (code.isEmpty) return;
+    _handleRawCode(code);
+  }
+
+  Future<void> _handleRawCode(String rawCode) async {
+    final code = rawCode.trim();
+    if (_isProcessing || code.isEmpty) return;
+    setState(() => _isProcessing = true);
+    await _controller?.stop();
+
+    try {
+      final normalized = code.startsWith('CLAIM:')
+          ? code.substring(6).trim()
+          : code;
+      final parsedId = int.tryParse(normalized);
+
+      if (parsedId != null) {
+        final claim = await Supabase.instance.client
+            .from('claims')
+            .select('*, reports(*)')
+            .eq('report_id', parsedId)
+            .eq('status', 'pending')
+            .order('created_at', ascending: false)
+            .limit(1)
+            .maybeSingle();
+
+        if (claim == null) {
+          final report = await Supabase.instance.client
+              .from('reports')
+              .select('status, item_name')
+              .eq('id', parsedId)
+              .maybeSingle();
+          if (report != null && report['status'] == 'claimed') {
+            _showError('${report['item_name'] ?? 'This item'} has already been claimed.');
           } else {
-            final res = await Supabase.instance.client
-                .from('profiles')
-                .select('*')
-                .eq('id', code)
-                .maybeSingle();
-            if (res != null) {
-              if (mounted) {
-                showTopToast(
-                  context,
-                  'Scanned User: ${res['full_name'] ?? res['email']}',
-                );
-                Future.delayed(const Duration(seconds: 2), () {
-                  if (mounted) {
-                    setState(() => _isProcessing = false);
-                    _startScanner();
-                  }
-                });
-              }
-            } else {
-              _showError('Invalid QR Code.');
-            }
+            _showError('No pending claim found for report #$parsedId.');
           }
-        } catch (e) {
-          _showError('Error reading QR Code.');
+        } else if (mounted) {
+          await _showClaim(claim);
+        }
+      } else {
+        final res = await Supabase.instance.client
+            .from('profiles')
+            .select('id, full_name, email')
+            .eq('id', code)
+            .maybeSingle();
+        if (res != null && mounted) {
+          showTopToast(
+            context,
+            'Scanned User: ${res['full_name'] ?? res['email']}',
+          );
+          Future.delayed(const Duration(seconds: 2), () {
+            if (mounted) {
+              setState(() => _isProcessing = false);
+              _startScanner();
+            }
+          });
+        } else {
+          _showError('Invalid QR Code.');
         }
       }
+    } catch (e) {
+      debugPrint('QR scan lookup error: $e');
+      _showError('Error reading QR Code.');
     }
   }
 
   Future<void> _showClaim(Map<String, dynamic> claim) async {
     final report = Map<String, dynamic>.from(claim['reports'] as Map? ?? {});
+    final reportId = report['id'] ?? claim['report_id'];
+    final claimId = claim['id'];
     final userId = claim['claimer_id']?.toString() ?? '';
+
     final profile = userId.isEmpty
         ? null
         : await Supabase.instance.client
-              .from('profiles')
-              .select('full_name,email')
-              .eq('id', userId)
-              .maybeSingle();
+            .from('profiles')
+            .select('full_name,email')
+            .eq('id', userId)
+            .maybeSingle();
+
+    String expectedAnswer = '';
+    if (reportId != null) {
+      try {
+        final secret = await Supabase.instance.client
+            .from('report_secrets')
+            .select('expected_answer')
+            .eq('report_id', reportId)
+            .maybeSingle();
+        expectedAnswer = secret?['expected_answer']?.toString() ?? '';
+      } catch (_) {}
+    }
+
     String? proofUrl;
     final proofPath = claim['proof_image_url']?.toString();
     if (proofPath != null && proofPath.isNotEmpty) {
@@ -187,70 +225,144 @@ class _AdminScanScreenState extends State<AdminScanScreen>
       } catch (_) {}
     }
     if (!mounted) return;
+
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        title: Text(
-          'Claim validation - ${report['item_name'] ?? 'Item'}',
-          style: TextStyle(
-            color: (Theme.of(context).brightness == Brightness.dark
-                ? Colors.white
-                : Theme.of(context).colorScheme.onSurface),
-          ),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Claimant: ${profile?['full_name'] ?? profile?['email'] ?? userId}',
-                style: TextStyle(
-                  color: (Theme.of(context).brightness == Brightness.dark
-                      ? Colors.white70
-                      : Theme.of(context).colorScheme.onSurfaceVariant),
-                ),
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        bool submitting = false;
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final onSurface = Theme.of(context).colorScheme.onSurface;
+            final onVariant = Theme.of(context).colorScheme.onSurfaceVariant;
+            return AlertDialog(
+              backgroundColor: Theme.of(context).colorScheme.surface,
+              title: Text(
+                'Claim Validation — ${report['item_name'] ?? 'Item'}',
+                style: TextStyle(color: onSurface, fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 10),
-              Text(
-                'Security answer: ${claim['security_answer'] ?? '-'}',
-                style: TextStyle(
-                  color: (Theme.of(context).brightness == Brightness.dark
-                      ? Colors.white70
-                      : Theme.of(context).colorScheme.onSurfaceVariant),
-                ),
-              ),
-              if (proofUrl != null) ...[
-                const SizedBox(height: 14),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.network(
-                    proofUrl,
-                    height: 220,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => Text(
-                      'Could not load proof image',
-                      style: TextStyle(
-                        color: (Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white70
-                            : Theme.of(context).colorScheme.onSurfaceVariant),
-                      ),
+              content: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Claimant: ${profile?['full_name'] ?? profile?['email'] ?? userId}',
+                      style: TextStyle(color: onVariant),
                     ),
+                    if ((profile?['email'] ?? '').toString().isNotEmpty)
+                      Text(
+                        'Email: ${profile!['email']}',
+                        style: TextStyle(color: onVariant, fontSize: 12),
+                      ),
+                    const SizedBox(height: 12),
+                    if ((report['security_question'] ?? '').toString().isNotEmpty)
+                      Text(
+                        'Question: ${report['security_question']}',
+                        style: TextStyle(color: onSurface, fontWeight: FontWeight.w600),
+                      ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Expected answer: ${expectedAnswer.isEmpty ? '-' : expectedAnswer}',
+                      style: TextStyle(color: onVariant),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Claimer answer: ${claim['security_answer'] ?? '-'}',
+                      style: TextStyle(color: onSurface, fontWeight: FontWeight.w600),
+                    ),
+                    if (proofUrl != null) ...[
+                      const SizedBox(height: 14),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.network(
+                          proofUrl,
+                          height: 220,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => Text(
+                            'Could not load proof image',
+                            style: TextStyle(color: onVariant),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: submitting ? null : () => Navigator.pop(dialogContext),
+                  child: const Text('Close'),
+                ),
+                TextButton(
+                  onPressed: submitting
+                      ? null
+                      : () async {
+                          setDialogState(() => submitting = true);
+                          try {
+                            await Supabase.instance.client
+                                .from('reports')
+                                .update({'status': 'unclaimed'})
+                                .eq('id', reportId);
+                            await Supabase.instance.client
+                                .from('claims')
+                                .update({'status': 'rejected'})
+                                .eq('id', claimId);
+                            if (dialogContext.mounted) Navigator.pop(dialogContext);
+                            if (mounted) {
+                              showTopToast(context, 'Claim rejected. Item returned to unclaimed.');
+                            }
+                          } catch (e) {
+                            setDialogState(() => submitting = false);
+                            if (mounted) showTopToast(context, 'Error rejecting claim: $e');
+                          }
+                        },
+                  child: const Text('Reject', style: TextStyle(color: Colors.redAccent)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0FE0B0),
+                    foregroundColor: Colors.black,
                   ),
+                  onPressed: submitting
+                      ? null
+                      : () async {
+                          setDialogState(() => submitting = true);
+                          try {
+                            await Supabase.instance.client.from('reports').update({
+                              'status': 'claimed',
+                              'review_note': null,
+                              'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+                              'reviewed_by': Supabase.instance.client.auth.currentUser?.id,
+                            }).eq('id', reportId);
+                            await Supabase.instance.client
+                                .from('claims')
+                                .update({'status': 'approved'})
+                                .eq('id', claimId);
+                            if (dialogContext.mounted) Navigator.pop(dialogContext);
+                            if (mounted) {
+                              showTopToast(context, 'Claim approved! Item marked as claimed.');
+                            }
+                          } catch (e) {
+                            setDialogState(() => submitting = false);
+                            if (mounted) showTopToast(context, 'Error approving claim: $e');
+                          }
+                        },
+                  child: submitting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Approve & Claim'),
                 ),
               ],
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
+            );
+          },
+        );
+      },
     );
+
     if (mounted) {
       setState(() => _isProcessing = false);
       await _startScanner();
@@ -259,9 +371,9 @@ class _AdminScanScreenState extends State<AdminScanScreen>
 
   void _showError(String msg) {
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.red));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), backgroundColor: Colors.red),
+      );
       Future.delayed(const Duration(seconds: 2), () {
         if (mounted) {
           setState(() => _isProcessing = false);
@@ -275,16 +387,24 @@ class _AdminScanScreenState extends State<AdminScanScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_barcodeSubscription?.cancel());
-    controller.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_hasPermission) {
+    if (_checkingPermission) {
       return Scaffold(
         backgroundColor: Colors.black,
-        appBar: AppBar(title: const Text('Scan to Claim')),
+        appBar: AppBar(title: const Text('Scan to Claim'), automaticallyImplyLeading: false),
+        body: const Center(child: CircularProgressIndicator(color: Color(0xFF0FE0B0))),
+      );
+    }
+
+    if (!_hasPermission || _controller == null) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(title: const Text('Scan to Claim'), automaticallyImplyLeading: false),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -295,13 +415,9 @@ class _AdminScanScreenState extends State<AdminScanScreen>
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
               const SizedBox(height: 16),
-              Text(
+              const Text(
                 'Camera permission is required',
-                style: TextStyle(
-                  color: (Theme.of(context).brightness == Brightness.dark
-                      ? Colors.white
-                      : Theme.of(context).colorScheme.onSurface),
-                ),
+                style: TextStyle(color: Colors.white),
               ),
               const SizedBox(height: 16),
               ElevatedButton(
@@ -319,17 +435,30 @@ class _AdminScanScreenState extends State<AdminScanScreen>
       );
     }
 
+    final ctrl = _controller!;
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
         title: const Text('Scan to Claim'),
         automaticallyImplyLeading: false,
+        actions: [
+          IconButton(
+            tooltip: 'Scan QR from gallery',
+            icon: const Icon(Icons.photo_library_outlined),
+            onPressed: _scanFromGallery,
+          ),
+          IconButton(
+            tooltip: 'Toggle flash',
+            icon: const Icon(Icons.flash_on_outlined),
+            onPressed: () => ctrl.toggleTorch(),
+          ),
+        ],
       ),
       body: Stack(
         children: [
           MobileScanner(
             key: ValueKey(_scannerGeneration),
-            controller: controller,
+            controller: ctrl,
             errorBuilder: (context, error, child) => Container(
               color: Colors.black,
               padding: const EdgeInsets.all(24),
@@ -343,13 +472,11 @@ class _AdminScanScreenState extends State<AdminScanScreen>
                       size: 48,
                     ),
                     const SizedBox(height: 16),
-                    Text(
+                    const Text(
                       'Camera preview unavailable',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: (Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white
-                            : Theme.of(context).colorScheme.onSurface),
+                        color: Colors.white,
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
                       ),
@@ -358,19 +485,27 @@ class _AdminScanScreenState extends State<AdminScanScreen>
                     Text(
                       error.errorCode == MobileScannerErrorCode.permissionDenied
                           ? 'Allow camera access for CommNEUcate, then try again.'
-                          : 'Close other apps using the camera, then try again.',
+                          : 'Close other apps using the camera, or scan a QR image from your gallery.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: (Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white70
-                            : Theme.of(context).colorScheme.onSurfaceVariant),
-                      ),
+                      style: const TextStyle(color: Colors.white70),
                     ),
                     const SizedBox(height: 16),
-                    ElevatedButton.icon(
-                      onPressed: _restartScanner,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Try again'),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        ElevatedButton.icon(
+                          onPressed: _restartScanner,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Try again'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _scanFromGallery,
+                          icon: const Icon(Icons.photo_library_outlined),
+                          label: const Text('Pick QR Image'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -382,7 +517,7 @@ class _AdminScanScreenState extends State<AdminScanScreen>
               child: CircularProgressIndicator(color: Color(0xFF0FE0B0)),
             ),
           ValueListenableBuilder<MobileScannerState>(
-            valueListenable: controller,
+            valueListenable: ctrl,
             builder: (context, state, _) {
               if (state.error != null) return const SizedBox.shrink();
               return Center(
@@ -401,7 +536,7 @@ class _AdminScanScreenState extends State<AdminScanScreen>
             },
           ),
           ValueListenableBuilder<MobileScannerState>(
-            valueListenable: controller,
+            valueListenable: ctrl,
             builder: (context, state, _) {
               if (state.error != null) return const SizedBox.shrink();
               return Positioned(
@@ -418,13 +553,9 @@ class _AdminScanScreenState extends State<AdminScanScreen>
                       color: Colors.black54,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text(
-                      'Point camera at QR Code',
-                      style: TextStyle(
-                        color: (Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white
-                            : Theme.of(context).colorScheme.onSurface),
-                      ),
+                    child: const Text(
+                      'Point camera at Claim QR Code',
+                      style: TextStyle(color: Colors.white),
                     ),
                   ),
                 ),

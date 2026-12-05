@@ -160,43 +160,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 32),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(
-                    Icons.check_circle_outline,
-                    color: Color(0xFF0FE0B0),
-                  ),
-                  title: const Text('Items Claimed'),
-                  trailing: Text(
-                    '$_itemsClaimed',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                Divider(height: 1, color: Theme.of(context).dividerColor),
-                ListTile(
-                  leading: const Icon(
-                    Icons.report_outlined,
-                    color: Color(0xFF7C6AFF),
-                  ),
-                  title: const Text('Items Reported'),
-                  trailing: Text(
-                    '$_itemsReported',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 24),
           Card(
             child: SwitchListTile(
               secondary: Icon(
