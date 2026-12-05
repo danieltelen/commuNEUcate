@@ -60,9 +60,9 @@ function setActiveView(view) {
   $$('.admin-nav,.admin-mobile-nav button').forEach(button => button.classList.toggle('active', button.dataset.view === view));
   $('#admin-page-title').textContent = ({
     dashboard: 'Dashboard',
-    reports: 'Reports & Approvals',
+    reports: 'Approvals',
     users: 'Manage users',
-    analytics: 'Analytics',
+    analytics: 'Reports',
     audit: 'Audit log',
     messages: 'Messages',
   })[view] || 'Dashboard';
@@ -187,7 +187,7 @@ function renderDashboard({ profiles, activeReports, reviewQueue, reports }) {
         <h1>Admin Dashboard</h1>
         <p>Review submissions, moderate reports, and manage access for the NEU community.</p>
       </div>
-      <button class="admin-secondary" data-goto="analytics">Open analytics</button>
+      <button class="admin-secondary" data-goto="analytics">Open reports</button>
     </div>
     <div class="admin-stats">
       <article class="surface-card admin-stat"><strong>${reviewQueue.length}</strong><span>Reports awaiting approval</span></article>

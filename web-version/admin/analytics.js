@@ -572,7 +572,7 @@ export function renderAnalyticsView({ container, data, toast }) {
   container.innerHTML = `
     <div class="admin-page-heading">
       <div>
-        <h1>Analytics &amp; Moderation Reports</h1>
+        <h1>Reports &amp; Analytics</h1>
         <p>${esc(stats.periodLabel)} · ${esc(stats.rangeLabel)}</p>
       </div>
       <div class="analytics-toolbar">
