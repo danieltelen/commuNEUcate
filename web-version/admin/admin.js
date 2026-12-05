@@ -15,6 +15,8 @@ let pendingRejectId = null;
 let pendingConfirmAction = null;
 let profilesCache = [];
 let reportCache = [];
+let claimsCache = [];
+let secretsMap = new Map();
 let auditCache = [];
 let toastTimer;
 
@@ -109,13 +111,17 @@ function openConfirmAction({ kicker = 'CONFIRM ACTION', title, description, warn
 }
 
 async function fetchAdminData() {
-  const [profilesResult, reportsResult, claimsResult, messagesResult, auditResult] = await Promise.all([
+  const [profilesResult, reportsResult, claimsResult, secretsResult, messagesResult, auditResult] = await Promise.all([
     supabase
       .from('profiles')
       .select('id,email,full_name,role,account_status,status_reason,status_updated_at,deleted_at,deleted_by,delete_reason,created_at')
       .order('created_at', { ascending: false }),
     supabase.from('reports').select('*').order('created_at', { ascending: false }),
-    supabase.from('claims').select('id,report_id,status').eq('status', 'pending'),
+    supabase
+      .from('claims')
+      .select('id,report_id,claimer_id,security_answer,proof_image_url,status,created_at')
+      .order('created_at', { ascending: false }),
+    supabase.from('report_secrets').select('report_id,expected_answer'),
     supabase
       .from('messages')
       .select('id,item_id,sender_id,receiver_id,content,created_at')
@@ -132,16 +138,31 @@ async function fetchAdminData() {
   if (error) throw error;
   profilesCache = profilesResult.data || [];
   reportCache = reportsResult.data || [];
+  claimsCache = claimsResult.data || [];
+  secretsMap = new Map((secretsResult.data || []).map(s => [String(s.report_id), s.expected_answer || '']));
   auditCache = auditResult.error ? [] : (auditResult.data || []);
-  const claimIds = new Set((claimsResult.data || []).map(claim => String(claim.report_id)));
+
+  const pendingClaims = claimsCache.filter(c => c.status === 'pending');
+  const pendingClaimByReport = new Map();
+  for (const claim of pendingClaims) {
+    const key = String(claim.report_id);
+    if (!pendingClaimByReport.has(key)) pendingClaimByReport.set(key, claim);
+  }
+
   const activeReports = reportCache.filter(report => !report.deleted_at);
-  const reviewQueue = activeReports.filter(report => report.status === 'pending_review' && !claimIds.has(String(report.id)));
+  const claimRequests = activeReports
+    .filter(report => pendingClaimByReport.has(String(report.id)))
+    .map(report => ({ report, claim: pendingClaimByReport.get(String(report.id)) }));
+  const reviewQueue = activeReports.filter(
+    report => report.status === 'pending_review' && !pendingClaimByReport.has(String(report.id)),
+  );
   return {
     profiles: profilesCache,
     reports: reportCache,
     activeReports,
     reviewQueue,
-    claims: claimIds,
+    claimRequests,
+    claims: claimsCache,
     messages: messagesResult.data || [],
     auditLogs: auditCache,
   };
@@ -171,37 +192,43 @@ function updateStepAnalyticsView(content, data) {
   renderAnalyticsView({ container: content, data, toast });
 }
 
-function renderDashboard({ profiles, activeReports, reviewQueue, reports }) {
+function renderDashboard({ profiles, activeReports, reviewQueue, claimRequests, reports }) {
   const activeProfiles = profiles.filter(user => !user.deleted_at);
   const pendingUsers = activeProfiles.filter(user => user.account_status === 'pending').length;
   const approvedUsers = activeProfiles.filter(user => user.account_status === 'approved').length;
   const revalidations = reviewQueue.filter(report => (report.revalidation_count || 0) > 0).length;
   const removedCount = reports.filter(report => Boolean(report.deleted_at)).length;
   const content = $('#admin-content');
-  const preview = reviewQueue.length ? reviewQueue.slice(0, 4) : activeReports.slice(0, 4);
-  const headingText = reviewQueue.length ? 'Latest in approval queue' : 'Recent active reports';
+  const queueCards = [
+    ...claimRequests.map(entry => claimCard(entry, profiles)),
+    ...reviewQueue.map(report => reportCard(report, profiles)),
+  ];
+  const previewCards = queueCards.length
+    ? queueCards.slice(0, 4)
+    : activeReports.slice(0, 4).map(report => reportCard(report, profiles));
+  const headingText = queueCards.length ? 'Latest in approval & claim queue' : 'Recent active reports';
 
   content.innerHTML = `
     <div class="admin-page-heading">
       <div>
         <h1>Admin Dashboard</h1>
-        <p>Review submissions, moderate reports, and manage access for the NEU community.</p>
+        <p>Review submissions, approve claims, moderate reports, and manage access for the NEU community.</p>
       </div>
       <button class="admin-secondary" data-goto="analytics">Open reports</button>
     </div>
     <div class="admin-stats">
       <article class="surface-card admin-stat"><strong>${reviewQueue.length}</strong><span>Reports awaiting approval</span></article>
-      <article class="surface-card admin-stat"><strong>${revalidations}</strong><span>Revalidations to review</span></article>
+      <article class="surface-card admin-stat"><strong>${claimRequests.length}</strong><span>Claims awaiting review · ${revalidations} revalidations</span></article>
       <article class="surface-card admin-stat"><strong>${pendingUsers}</strong><span>Users awaiting approval</span></article>
       <article class="surface-card admin-stat"><strong>${approvedUsers}</strong><span>Approved users · ${removedCount} removed reports</span></article>
     </div>
     <div class="admin-section-head">
       <h2>${headingText}</h2>
-      <button class="admin-refresh" data-goto="reports">Manage all reports</button>
+      <button class="admin-refresh" data-goto="reports">Manage all approvals</button>
     </div>
     <div class="admin-queue-list">
-      ${preview.length
-        ? preview.map(report => reportCard(report, profiles)).join('')
+      ${previewCards.length
+        ? previewCards.join('')
         : '<div class="surface-card admin-empty">No active reports found.</div>'}
     </div>
   `;
@@ -251,13 +278,47 @@ function reportCard(report, profiles) {
   </article>`;
 }
 
-function renderReports({ reviewQueue, activeReports, reports, profiles }) {
+function claimCard({ report, claim }, profiles) {
+  const reporter = profiles.find(profile => profile.id === report.reporter_id);
+  const claimer = profiles.find(profile => profile.id === claim.claimer_id);
+  const expectedAnswer = secretsMap.get(String(report.id)) || '';
+  return `<article class="surface-card admin-report-card admin-claim-card">
+    ${report.image_url
+      ? `<img class="admin-report-thumb" src="${esc(report.image_url)}" alt="${esc(report.item_name)}" />`
+      : '<div class="admin-report-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></div>'}
+    <div class="admin-report-info">
+      <div class="admin-report-top">
+        <span class="queue-tag claim-tag">Claim Request</span>
+        <span class="admin-report-top-note">${esc(report.category || 'Other')}</span>
+      </div>
+      <h3>${esc(report.item_name)}</h3>
+      <p><strong>Claimer:</strong> ${esc(claimer?.full_name || claimer?.email || 'Unknown')}${claimer?.email ? ` · ${esc(claimer.email)}` : ''}</p>
+      <p>Reporter: ${esc(reporter?.full_name || reporter?.email || 'Unknown')}${reporter?.email ? ` · ${esc(reporter.email)}` : ''}</p>
+      <p>Found at ${esc(report.location_found || 'Unknown')} · ${esc(report.date_found || '')}</p>
+      <div class="claim-verify-box">
+        ${report.security_question ? `<p><strong>Security Question:</strong> ${esc(report.security_question)}</p>` : ''}
+        <p><strong>Expected Answer:</strong> ${esc(expectedAnswer || 'Not set')}</p>
+        <p><strong>Claimer Answer:</strong> ${esc(claim.security_answer || 'No answer provided')}</p>
+        ${claim.proof_image_url ? `<div class="claim-proof-wrap" data-proof-path="${esc(claim.proof_image_url)}"><span class="claim-proof-loading">Loading proof photo…</span></div>` : '<p><strong>Proof Photo:</strong> None attached</p>'}
+      </div>
+      <div class="admin-report-actions">
+        <button type="button" class="approve-button" data-approve-claim="${esc(claim.id)}" data-claim-report="${esc(report.id)}">Approve claim</button>
+        <button type="button" class="reject-button" data-reject-claim="${esc(claim.id)}" data-claim-report="${esc(report.id)}">Reject claim</button>
+        ${claim.claimer_id ? `<button type="button" class="message-reporter-button" data-msg-claimer="${esc(claim.claimer_id)}" data-msg-report="${esc(report.id)}" data-msg-title="Message ${esc(claimer?.full_name || claimer?.email || 'claimer')}">Message claimer</button>` : ''}
+        <button type="button" class="remove-button" data-remove-report="${esc(report.id)}">Remove report</button>
+      </div>
+    </div>
+  </article>`;
+}
+
+function renderReports({ reviewQueue, claimRequests, activeReports, reports, profiles }) {
   const content = $('#admin-content');
   const flaggedOrRejected = activeReports.filter(r => r.status === 'rejected' || (r.revalidation_count || 0) > 0);
   const removedReports = reports.filter(r => Boolean(r.deleted_at));
 
   const tabItems = {
     queue: reviewQueue,
+    claims: claimRequests,
     active: activeReports,
     flagged: flaggedOrRejected,
     removed: removedReports,
@@ -266,13 +327,14 @@ function renderReports({ reviewQueue, activeReports, reports, profiles }) {
   content.innerHTML = `
     <div class="admin-page-heading">
       <div>
-        <h1>Reports &amp; Approvals</h1>
-        <p>Approve, reject, resolve, or soft-delete submitted reports. Removals are hidden from users and logged.</p>
+        <h1>Approvals &amp; Claims</h1>
+        <p>Approve item reports, verify ownership claims, or soft-delete submitted reports.</p>
       </div>
       <input class="user-search" id="report-search" type="search" placeholder="Search item, category, or location" />
     </div>
     <div class="admin-filter-tabs" role="tablist" aria-label="Report filters">
       <button type="button" class="filter-tab${reportsTab === 'queue' ? ' active' : ''}" data-rtab="queue">Approval queue (${reviewQueue.length})</button>
+      <button type="button" class="filter-tab${reportsTab === 'claims' ? ' active' : ''}" data-rtab="claims">Claim requests (${claimRequests.length})</button>
       <button type="button" class="filter-tab${reportsTab === 'active' ? ' active' : ''}" data-rtab="active">All active (${activeReports.length})</button>
       <button type="button" class="filter-tab${reportsTab === 'flagged' ? ' active' : ''}" data-rtab="flagged">Rejected / Revalidated (${flaggedOrRejected.length})</button>
       <button type="button" class="filter-tab${reportsTab === 'removed' ? ' active' : ''}" data-rtab="removed">Removed (${removedReports.length})</button>
@@ -282,12 +344,26 @@ function renderReports({ reviewQueue, activeReports, reports, profiles }) {
 
   const paintList = () => {
     const term = ($('#report-search').value || '').trim().toLowerCase();
+    const listEl = $('#admin-reports-list');
+    if (reportsTab === 'claims') {
+      const filteredClaims = (tabItems.claims || []).filter(({ report, claim }) => {
+        if (!term) return true;
+        const claimer = profiles.find(p => p.id === claim.claimer_id);
+        const reporter = profiles.find(p => p.id === report.reporter_id);
+        return `${report.item_name || ''} ${report.category || ''} ${claimer?.email || ''} ${claimer?.full_name || ''} ${reporter?.email || ''}`.toLowerCase().includes(term);
+      });
+      listEl.innerHTML = filteredClaims.length
+        ? filteredClaims.map(entry => claimCard(entry, profiles)).join('')
+        : '<div class="surface-card admin-empty">No pending claim requests.</div>';
+      bindReportActions(listEl);
+      return;
+    }
+
     const list = (tabItems[reportsTab] || []).filter(r => {
       if (!term) return true;
       const reporter = profiles.find(p => p.id === r.reporter_id);
       return `${r.item_name || ''} ${r.category || ''} ${r.location_found || ''} ${reporter?.email || ''} ${reporter?.full_name || ''}`.toLowerCase().includes(term);
     });
-    const listEl = $('#admin-reports-list');
     listEl.innerHTML = list.length
       ? list.map(report => reportCard(report, profiles)).join('')
       : '<div class="surface-card admin-empty">No reports match this filter.</div>';
@@ -305,6 +381,110 @@ function renderReports({ reviewQueue, activeReports, reports, profiles }) {
   paintList();
 }
 
+async function hydrateClaimProofs(root) {
+  const wraps = $$('[data-proof-path]', root);
+  for (const wrap of wraps) {
+    const path = wrap.dataset.proofPath;
+    if (!path) continue;
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      wrap.innerHTML = `<a class="claim-proof-link" href="${esc(path)}" target="_blank" rel="noopener noreferrer"><img class="claim-proof-img" src="${esc(path)}" alt="Claim proof" /><span>Open proof photo</span></a>`;
+      continue;
+    }
+    const { data, error } = await supabase.storage.from('claim_proofs').createSignedUrl(path, 3600);
+    if (error || !data?.signedUrl) {
+      wrap.innerHTML = '<span class="claim-proof-loading">Proof photo unavailable</span>';
+      continue;
+    }
+    wrap.innerHTML = `<a class="claim-proof-link" href="${esc(data.signedUrl)}" target="_blank" rel="noopener noreferrer"><img class="claim-proof-img" src="${esc(data.signedUrl)}" alt="Claim proof" /><span>Open proof photo</span></a>`;
+  }
+}
+
+async function approveClaim(claimId, reportId, button) {
+  button.disabled = true;
+  const report = reportCache.find(item => String(item.id) === String(reportId));
+  const claim = claimsCache.find(c => String(c.id) === String(claimId));
+  const claimer = profilesCache.find(p => p.id === claim?.claimer_id);
+  const now = new Date().toISOString();
+
+  const { data: updatedReport, error: reportErr } = await supabase
+    .from('reports')
+    .update({ status: 'claimed', review_note: null, reviewed_at: now, reviewed_by: adminUser.id })
+    .eq('id', reportId)
+    .select('id')
+    .maybeSingle();
+  if (reportErr || !updatedReport) {
+    toast(reportErr?.message || 'Could not mark report as claimed.', true);
+    button.disabled = false;
+    return;
+  }
+
+  const { data: updatedClaim, error: claimErr } = await supabase
+    .from('claims')
+    .update({ status: 'approved' })
+    .eq('id', claimId)
+    .eq('status', 'pending')
+    .select('id')
+    .maybeSingle();
+  if (claimErr || !updatedClaim) {
+    toast(claimErr?.message || 'Could not approve this claim.', true);
+    button.disabled = false;
+    return;
+  }
+
+  await logAdminAction({
+    action: 'approve_claim',
+    targetType: 'claim',
+    targetId: claimId,
+    targetLabel: `${report?.item_name || `Report #${reportId}`} (${claimer?.email || 'claimer'})`,
+    reason: 'Ownership claim verified and approved',
+    metadata: { report_id: reportId, claimer_id: claim?.claimer_id },
+  });
+  toast('Claim approved! Item marked as claimed.');
+  renderView(currentView);
+}
+
+function rejectClaim(claimId, reportId) {
+  const report = reportCache.find(item => String(item.id) === String(reportId));
+  const claim = claimsCache.find(c => String(c.id) === String(claimId));
+  const claimer = profilesCache.find(p => p.id === claim?.claimer_id);
+  openConfirmAction({
+    kicker: 'REJECT CLAIM',
+    title: `Reject claim for "${report?.item_name || 'item'}"?`,
+    description: 'The item will return to Unclaimed on the public board so the real owner can claim it.',
+    confirmLabel: 'Reject claim',
+    confirmTone: 'danger',
+    onConfirm: async reason => {
+      const { data: updatedReport, error: reportErr } = await supabase
+        .from('reports')
+        .update({ status: 'unclaimed' })
+        .eq('id', reportId)
+        .select('id')
+        .maybeSingle();
+      if (reportErr || !updatedReport) throw new Error(reportErr?.message || 'Could not return item to unclaimed.');
+
+      const { data: updatedClaim, error: claimErr } = await supabase
+        .from('claims')
+        .update({ status: 'rejected' })
+        .eq('id', claimId)
+        .eq('status', 'pending')
+        .select('id')
+        .maybeSingle();
+      if (claimErr || !updatedClaim) throw new Error(claimErr?.message || 'Could not reject this claim.');
+
+      await logAdminAction({
+        action: 'reject_claim',
+        targetType: 'claim',
+        targetId: claimId,
+        targetLabel: `${report?.item_name || `Report #${reportId}`} (${claimer?.email || 'claimer'})`,
+        reason,
+        metadata: { report_id: reportId, claimer_id: claim?.claimer_id },
+      });
+      toast('Claim rejected. Item is available again.');
+      renderView(currentView);
+    },
+  });
+}
+
 function bindReportActions(root) {
   $$('[data-approve]', root).forEach(button => button.addEventListener('click', () => approveReport(button.dataset.approve, button)));
   $$('[data-reject]', root).forEach(button => button.addEventListener('click', () => {
@@ -312,6 +492,17 @@ function bindReportActions(root) {
     $('#reject-form').reset();
     $('#reject-dialog').showModal();
   }));
+  $$('[data-approve-claim]', root).forEach(button => button.addEventListener('click', () => approveClaim(button.dataset.approveClaim, button.dataset.claimReport, button)));
+  $$('[data-reject-claim]', root).forEach(button => button.addEventListener('click', () => rejectClaim(button.dataset.rejectClaim, button.dataset.claimReport)));
+  $$('[data-msg-claimer]', root).forEach(button => button.addEventListener('click', () => openChatDialog({
+    supabase,
+    itemId: button.dataset.msgReport,
+    currentUserId: adminUser.id,
+    peerUserId: button.dataset.msgClaimer,
+    title: button.dataset.msgTitle || 'Message claimer',
+    adminMode: true,
+  })));
+  hydrateClaimProofs(root);
   $$('[data-resolve-report]', root).forEach(button => button.addEventListener('click', () => {
     const report = reportCache.find(item => String(item.id) === String(button.dataset.resolveReport));
     if (!report) return;
