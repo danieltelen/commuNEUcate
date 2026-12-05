@@ -762,6 +762,7 @@ textarea:focus-visible,
 }
 
 .req {
+  display: inline;
   color: var(--danger);
   margin-left: 3px;
   font-weight: 700;
