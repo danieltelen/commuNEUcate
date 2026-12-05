@@ -16,6 +16,7 @@ let session = null;
 let page = 'browse';
 let allItems = [];
 let activeCategory = 'All Items';
+let activeStatus = 'all';
 let authMode = 'login';
 let toastTimer;
 
@@ -90,12 +91,14 @@ async function renderBrowse() {
   const root = $('#page-root');
   root.innerHTML = `<section class="public-hero"><div class="hero-copy"><span class="hero-kicker"><i></i> NEW ERA UNIVERSITY <span aria-hidden="true">&middot;</span> LOST &amp; FOUND</span><h1>Find what matters.<br /><span>Help it find its way<br class="hero-mobile-break" /> home.</span></h1><p>A shared campus board for found items. Search freely, then follow the secure steps to report or claim an item.</p><button class="primary-button hero-report" data-page="report">Report a found item <span aria-hidden="true">&rarr;</span></button><div class="hero-proof"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Community powered</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Reviewed by NEU admins</span></div></div><div class="hero-art" aria-hidden="true"><div class="hero-panel-head"><strong>How campus recovery works</strong><span class="hero-panel-badge">Verified</span></div><div class="hero-steps"><div class="hero-step"><span class="hero-step-num">01</span><div class="hero-step-copy"><strong>Log a found item</strong><span>Submit location, description, and a private owner check question.</span></div></div><div class="hero-step"><span class="hero-step-num">02</span><div class="hero-step-copy"><strong>Admin moderation</strong><span>NEU administrators review submissions before publishing to the board.</span></div></div><div class="hero-step"><span class="hero-step-num">03</span><div class="hero-step-copy"><strong>Verified claim</strong><span>Owners verify their answer and upload proof to arrange pickup.</span></div></div></div></div></section>
     <section class="board-section" aria-labelledby="board-title"><div class="board-heading"><div><span class="section-kicker">CAMPUS COMMUNITY</span><h2 id="board-title">Recently found</h2><p>Find a match by item, category, or where it was found.</p></div><button id="refresh-board" class="refresh-button" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg> Refresh</button></div>
-      <div class="board-controls"><div class="board-tools"><label class="search-box"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.4 4.4"></path></svg><input id="item-search" type="search" placeholder="Search items, tags, locations..." autocomplete="off" /><button id="clear-search" class="clear-search" type="button" aria-label="Clear search" hidden>&times;</button></label><label class="sort-control"><span>Sort</span><select id="item-sort" aria-label="Sort found items"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A to Z</option></select></label></div><div id="category-filters" class="filter-row" aria-label="Filter items by category">${categories.map(category => `<button class="filter-chip${category === activeCategory ? ' active' : ''}" data-category="${esc(category)}" type="button" aria-pressed="${category === activeCategory}">${esc(category)}</button>`).join('')}</div></div>
+      <div class="board-controls"><div class="board-tools"><label class="search-box"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.4 4.4"></path></svg><input id="item-search" type="search" placeholder="Search items, tags, locations..." autocomplete="off" /><button id="clear-search" class="clear-search" type="button" aria-label="Clear search" hidden>&times;</button></label><label class="sort-control"><span>Status</span><select id="item-status-filter" aria-label="Filter by availability"><option value="all">All</option><option value="available">Available</option><option value="claimed">Claimed</option></select></label><label class="sort-control"><span>Sort</span><select id="item-sort" aria-label="Sort found items"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A to Z</option></select></label></div><div id="category-filters" class="filter-row" aria-label="Filter items by category">${categories.map(category => `<button class="filter-chip${category === activeCategory ? ' active' : ''}" data-category="${esc(category)}" type="button" aria-pressed="${category === activeCategory}">${esc(category)}</button>`).join('')}</div></div>
       <div class="board-result-row"><span id="item-count" role="status" aria-live="polite">Loading found items...</span><span>Every claim is reviewed by the NEU admin team.</span></div><div id="item-grid" class="public-item-grid"><div class="empty-state"><span class="spinner"></span> Loading found items...</div></div>
     </section>`;
   $$('[data-page="report"]', root).forEach(button => button.addEventListener('click', () => setPage('report')));
   $('#item-search').addEventListener('input', filterItems);
   $('#clear-search').addEventListener('click', () => { $('#item-search').value = ''; filterItems(); $('#item-search').focus(); });
+  $('#item-status-filter').value = activeStatus;
+  $('#item-status-filter').addEventListener('change', event => { activeStatus = event.target.value; filterItems(); });
   $('#item-sort').addEventListener('change', filterItems);
   $('#refresh-board').addEventListener('click', loadItems);
   $$('.filter-chip', root).forEach(chip => chip.addEventListener('click', () => {
@@ -143,7 +146,11 @@ function filterItems() {
   const term = ($('#item-search')?.value || '').trim().toLowerCase();
   const items = allItems.filter(item => {
     const text = [item.item_name,item.location_found,item.tags,item.description].join(' ').toLowerCase();
-    return (activeCategory === 'All Items' || item.category === activeCategory) && (!term || term.split(/\s+/).some(word => text.includes(word)));
+    const matchesStatus = activeStatus === 'all'
+      || (activeStatus === 'claimed' ? item.status === 'claimed' : item.status !== 'claimed');
+    return matchesStatus
+      && (activeCategory === 'All Items' || item.category === activeCategory)
+      && (!term || term.split(/\s+/).some(word => text.includes(word)));
   });
   const sort = $('#item-sort')?.value || 'newest';
   items.sort((a, b) => {
@@ -160,6 +167,9 @@ function filterItems() {
   $('#reset-board')?.addEventListener('click', () => {
     $('#item-search').value = '';
     activeCategory = 'All Items';
+    activeStatus = 'all';
+    const statusSel = $('#item-status-filter');
+    if (statusSel) statusSel.value = 'all';
     $$('.filter-chip').forEach(chip => {
       const selected = chip.dataset.category === activeCategory;
       chip.classList.toggle('active', selected);

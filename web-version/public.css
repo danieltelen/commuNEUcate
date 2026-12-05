@@ -17,6 +17,7 @@
   gap: 20px;
   border-bottom: 1px solid var(--border);
   background: var(--header-bg);
+  box-shadow: var(--shadow-xs);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
@@ -96,14 +97,14 @@
 .public-account {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 5px 10px;
+  gap: 8px;
+  padding: 5px 12px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 999px;
   background: var(--surface);
   color: var(--text-secondary);
   font-size: 12.5px;
-  max-width: 260px;
+  max-width: 235px;
 }
 
 .public-account span {
@@ -138,10 +139,10 @@
 /* Hero */
 .public-hero {
   display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
+  grid-template-columns: 1.18fr 0.82fr;
   align-items: center;
-  gap: 40px;
-  padding: 48px 0 44px;
+  gap: 32px;
+  padding: 30px 0 28px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -167,8 +168,8 @@
 }
 
 .public-hero h1 {
-  margin: 14px 0 14px;
-  font-size: clamp(32px, 4.2vw, 48px);
+  margin: 10px 0 10px;
+  font-size: clamp(28px, 3.5vw, 40px);
   font-weight: 700;
   line-height: 1.12;
   letter-spacing: -0.03em;
@@ -192,8 +193,8 @@
 }
 
 .hero-report {
-  margin-top: 24px;
-  min-height: 44px;
+  margin-top: 18px;
+  min-height: 42px;
   padding: 0 20px;
   font-size: 14px;
 }
@@ -201,8 +202,8 @@
 .hero-proof {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px;
-  margin-top: 20px;
+  gap: 16px;
+  margin-top: 14px;
   color: var(--text-muted);
   font-size: 12.5px;
   font-weight: 500;
@@ -226,7 +227,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
-  padding: 22px;
+  padding: 16px 18px;
   box-shadow: var(--shadow-md);
 }
 
@@ -235,9 +236,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-bottom: 14px;
+  padding-bottom: 11px;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 14px;
+  margin-bottom: 11px;
 }
 
 .hero-panel-head strong {
@@ -258,15 +259,15 @@
 
 .hero-steps {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .hero-step {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 11px 12px;
-  border-radius: 11px;
+  gap: 11px;
+  padding: 9px 11px;
+  border-radius: 10px;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
 }
@@ -303,7 +304,7 @@
 
 /* Board Section */
 .board-section {
-  padding-top: 38px;
+  padding-top: 26px;
 }
 
 .board-heading {
@@ -470,7 +471,7 @@
 .public-item-visual {
   position: relative;
   overflow: hidden;
-  height: 184px;
+  height: 192px;
   background: var(--surface-subtle);
   border-bottom: 1px solid var(--border);
 }
