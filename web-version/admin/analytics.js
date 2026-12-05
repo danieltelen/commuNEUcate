@@ -133,7 +133,7 @@ function normalizeEvents({ profiles, reports, auditLogs }) {
       deniedReports.push({
         id: log.target_id,
         label: log.target_label || matched?.item_name || `Report #${log.target_id}`,
-        category: matched?.category || 'Uncategorized',
+        category: matched?.category || 'Others',
         reason: log.reason || (log.action === 'remove_report' ? 'Removed by admin' : 'Rejected report'),
         action: log.action,
         at: new Date(log.created_at),
@@ -149,7 +149,7 @@ function normalizeEvents({ profiles, reports, auditLogs }) {
     deniedReports.push({
       id: report.id,
       label: report.item_name || `Report #${report.id}`,
-      category: report.category || 'Uncategorized',
+      category: report.category || 'Others',
       reason: report.delete_reason || report.review_note || (report.deleted_at ? 'Removed by admin' : 'Rejected report'),
       action: report.deleted_at ? 'remove_report' : 'reject_report',
       at: new Date(report.deleted_at || report.reviewed_at || report.created_at),
@@ -209,28 +209,40 @@ function computeAnalytics(data, periodKey) {
   const curCombined = curAccountsTotal + curReportsTotal;
   const prevCombined = prevAccountsTotal + prevReportsTotal;
 
-  const breakdownMap = new Map();
-  for (const ev of curReportsList) {
-    const key = `Report: ${ev.category || 'Other'}`;
-    breakdownMap.set(key, (breakdownMap.get(key) || 0) + 1);
-  }
-  for (const ev of curAccountsList) {
-    const key = ev.action === 'suspend_user' ? 'Account: Suspended'
-      : ev.action === 'soft_delete_user' ? 'Account: Removed'
-      : 'Account: Denied';
-    breakdownMap.set(key, (breakdownMap.get(key) || 0) + 1);
-  }
-  const breakdownEntries = [...breakdownMap.entries()].sort((a, b) => b[1] - a[1]);
+  // Separate Category Graph: all reports in the selected period grouped by category
+  const allReports = data.reports || [];
+  const reportsInPeriod = allReports.filter(r => {
+    const d = new Date(r.created_at);
+    return !Number.isNaN(d.getTime()) && d >= rangeStart && d < rangeEnd;
+  });
 
-  const reasonMap = new Map();
-  for (const ev of [...curAccountsList, ...curReportsList]) {
-    const r = String(ev.reason || 'No reason recorded').trim();
-    reasonMap.set(r, (reasonMap.get(r) || 0) + 1);
+  const categoryMap = new Map();
+  for (const report of reportsInPeriod) {
+    const cat = String(report.category || 'Others').trim() || 'Others';
+    categoryMap.set(cat, (categoryMap.get(cat) || 0) + 1);
   }
-  const topReasons = [...reasonMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const categoryEntries = [...categoryMap.entries()].sort((a, b) => b[1] - a[1]);
 
-  const pendingBacklog = (data.profiles || []).filter(p => !p.deleted_at && p.account_status === 'pending').length
-    + (data.reviewQueue || []).length;
+  // Separate Action & Approval Metrics
+  const totalReportsCount = reportsInPeriod.length;
+  const allTimeReportsCount = allReports.length;
+  const reportsApprovedCount = reportsInPeriod.filter(r => !r.deleted_at && ['unclaimed', 'claimed'].includes(r.status)).length;
+  const revalidationsToReviewCount = (data.reviewQueue || []).filter(r => (r.revalidation_count || 0) > 0).length;
+  const reportsAwaitingApprovalCount = (data.reviewQueue || []).length;
+
+  const activeProfiles = (data.profiles || []).filter(p => !p.deleted_at);
+  const approvedUsersCount = activeProfiles.filter(p => p.account_status === 'approved').length;
+  const pendingUsersCount = activeProfiles.filter(p => p.account_status === 'pending').length;
+  const pendingBacklog = pendingUsersCount + reportsAwaitingApprovalCount;
+
+  const actionBreakdown = [
+    { label: 'Reports Submitted', value: totalReportsCount },
+    { label: 'Reports Approved', value: reportsApprovedCount },
+    { label: 'Reports Awaiting Approval', value: reportsAwaitingApprovalCount },
+    { label: 'Revalidations to Review', value: revalidationsToReviewCount },
+    { label: 'Approved Users', value: approvedUsersCount },
+    { label: 'Denied / Removed', value: curCombined },
+  ];
 
   return {
     periodKey,
@@ -250,10 +262,17 @@ function computeAnalytics(data, periodKey) {
     prevCombined,
     combinedTrend: calcTrend(curCombined, prevCombined),
     pendingBacklog,
+    totalReportsCount,
+    allTimeReportsCount,
+    reportsApprovedCount,
+    revalidationsToReviewCount,
+    reportsAwaitingApprovalCount,
+    approvedUsersCount,
+    pendingUsersCount,
     curAccountsList,
     curReportsList,
-    breakdownEntries,
-    topReasons,
+    categoryEntries,
+    actionBreakdown,
   };
 }
 
@@ -272,7 +291,7 @@ const canvasBgPlugin = {
 function renderCharts(stats) {
   destroyCharts();
   if (!window.Chart) {
-    ['chart-trend', 'chart-compare', 'chart-breakdown'].forEach(id => {
+    ['chart-trend', 'chart-compare', 'chart-category', 'chart-actions'].forEach(id => {
       const canvas = document.getElementById(id);
       if (canvas?.parentElement) {
         canvas.parentElement.innerHTML = '<div class="admin-empty">Chart library failed to load. Check your network connection and click Refresh.</div>';
@@ -371,16 +390,16 @@ function renderCharts(stats) {
     }));
   }
 
-  const breakdownCtx = document.getElementById('chart-breakdown')?.getContext('2d');
-  if (breakdownCtx) {
-    const hasData = stats.breakdownEntries.length > 0;
-    const labels = hasData ? stats.breakdownEntries.map(([k]) => k) : ['No denials in selected range'];
-    const values = hasData ? stats.breakdownEntries.map(([, v]) => v) : [1];
-    const palette = hasData
-      ? [danger, warning, accent, success, '#7c3aed', '#0891b2', '#db2777', '#65a30d']
+  const categoryCtx = document.getElementById('chart-category')?.getContext('2d');
+  if (categoryCtx) {
+    const hasCats = stats.categoryEntries.length > 0;
+    const labels = hasCats ? stats.categoryEntries.map(([k]) => k) : ['No reports in selected range'];
+    const values = hasCats ? stats.categoryEntries.map(([, v]) => v) : [1];
+    const palette = hasCats
+      ? [accent, success, warning, '#7c3aed', '#0891b2', danger, '#db2777', '#65a30d']
       : [gridColor];
 
-    chartInstances.set('breakdown', new window.Chart(breakdownCtx, {
+    chartInstances.set('category', new window.Chart(categoryCtx, {
       type: 'doughnut',
       data: {
         labels,
@@ -389,11 +408,41 @@ function renderCharts(stats) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: '60%',
+        cutout: '58%',
         plugins: {
           customCanvasBackgroundColor: { color: surfaceColor },
           legend: { position: 'bottom', labels: { color: textColor, boxWidth: 12, padding: 12 } },
-          tooltip: { enabled: hasData },
+          tooltip: { enabled: hasCats },
+        },
+      },
+      plugins: [canvasBgPlugin],
+    }));
+  }
+
+  const actionsCtx = document.getElementById('chart-actions')?.getContext('2d');
+  if (actionsCtx) {
+    chartInstances.set('actions', new window.Chart(actionsCtx, {
+      type: 'bar',
+      data: {
+        labels: stats.actionBreakdown.map(item => item.label),
+        datasets: [{
+          label: 'Count',
+          data: stats.actionBreakdown.map(item => item.value),
+          backgroundColor: [accent, success, warning, '#7c3aed', '#0891b2', danger],
+          borderRadius: 6,
+        }],
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          customCanvasBackgroundColor: { color: surfaceColor },
+          legend: { display: false },
+        },
+        scales: {
+          x: { beginAtZero: true, ticks: { precision: 0, color: textColor }, grid: { color: gridColor } },
+          y: { ticks: { color: textColor }, grid: { display: false } },
         },
       },
       plugins: [canvasBgPlugin],
@@ -420,74 +469,71 @@ async function exportAnalyticsPdf(stats, toast) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const snapshots = getChartSnapshots();
-  let y = 44;
+  let y = 42;
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(18);
-  doc.text('CommNEUcate — Admin Moderation Analytics Report', 40, y);
-  y += 20;
+  doc.setFontSize(17);
+  doc.text('CommNEUcate — Admin Reports & Analytics', 40, y);
+  y += 18;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10.5);
+  doc.setFontSize(10);
   doc.setTextColor(90, 100, 115);
   doc.text(`Period: ${stats.periodLabel}  |  Range: ${stats.rangeLabel}  |  Generated: ${new Date().toLocaleString()}`, 40, y);
   doc.setTextColor(15, 23, 42);
-  y += 24;
+  y += 22;
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text('Executive Summary', 40, y);
-  y += 16;
+  doc.setFontSize(11.5);
+  doc.text('Key Metrics', 40, y);
+  y += 15;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10.5);
+  doc.setFontSize(10);
   const summaryLines = [
-    `• Denied / Suspended / Removed Accounts: ${stats.curAccountsTotal} (Previous: ${stats.prevAccountsTotal}, ${stats.accountsTrend.text})`,
-    `• Denied / Removed Reports: ${stats.curReportsTotal} (Previous: ${stats.prevReportsTotal}, ${stats.reportsTrend.text})`,
-    `• Combined Moderation Denials & Removals: ${stats.curCombined} (Previous: ${stats.prevCombined}, ${stats.combinedTrend.text})`,
-    `• Current Pending Review Backlog: ${stats.pendingBacklog} items`,
+    `• Total Reports Submitted: ${stats.totalReportsCount} (All-time: ${stats.allTimeReportsCount})`,
+    `• Reports Approved: ${stats.reportsApprovedCount}  |  Awaiting Approval: ${stats.reportsAwaitingApprovalCount}  |  Revalidations: ${stats.revalidationsToReviewCount}`,
+    `• Approved Users: ${stats.approvedUsersCount}  |  Pending Users: ${stats.pendingUsersCount}`,
+    `• Denied / Removed Accounts: ${stats.curAccountsTotal} (Prev: ${stats.prevAccountsTotal}, ${stats.accountsTrend.text})`,
+    `• Denied / Removed Reports: ${stats.curReportsTotal} (Prev: ${stats.prevReportsTotal}, ${stats.reportsTrend.text})`,
   ];
   for (const line of summaryLines) {
     doc.text(line, 44, y);
-    y += 16;
+    y += 14;
   }
 
   y += 8;
   if (snapshots.trend) {
     doc.setFont('helvetica', 'bold');
-    doc.text('Trend Over Time (Denied Accounts vs. Denied Reports)', 40, y);
+    doc.text('Denial & Removal Trend Over Time', 40, y);
     y += 8;
-    doc.addImage(snapshots.trend, 'PNG', 40, y, pageWidth - 80, 180);
-    y += 196;
+    doc.addImage(snapshots.trend, 'PNG', 40, y, pageWidth - 80, 175);
+    y += 192;
   }
 
-  if (snapshots.compare) {
-    if (y > 610) { doc.addPage(); y = 44; }
+  const halfWidth = (pageWidth - 96) / 2;
+  if (snapshots.compare || snapshots.category) {
+    if (y > 590) { doc.addPage(); y = 42; }
     doc.setFont('helvetica', 'bold');
-    doc.text('Period-over-Period Comparison', 40, y);
+    if (snapshots.compare) {
+      doc.text('Period-over-Period Comparison', 40, y);
+      doc.addImage(snapshots.compare, 'PNG', 40, y + 8, halfWidth, 165);
+    }
+    if (snapshots.category) {
+      doc.text('Reports by Category', 40 + halfWidth + 16, y);
+      doc.addImage(snapshots.category, 'PNG', 40 + halfWidth + 16, y + 8, halfWidth, 165);
+    }
+    y += 190;
+  }
+
+  if (snapshots.actions) {
+    if (y > 590) { doc.addPage(); y = 42; }
+    doc.setFont('helvetica', 'bold');
+    doc.text('Actions & Approvals Breakdown', 40, y);
     y += 8;
-    doc.addImage(snapshots.compare, 'PNG', 40, y, (pageWidth - 96) / 2, 165);
-    if (snapshots.breakdown) {
-      doc.text('Category & Action Breakdown', 40 + (pageWidth - 96) / 2 + 16, y - 8);
-      doc.addImage(snapshots.breakdown, 'PNG', 40 + (pageWidth - 96) / 2 + 16, y, (pageWidth - 96) / 2, 165);
-    }
-    y += 184;
+    doc.addImage(snapshots.actions, 'PNG', 40, y, pageWidth - 80, 175);
   }
 
-  if (stats.topReasons.length) {
-    if (y > 680) { doc.addPage(); y = 44; }
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.text('Top Denial & Removal Reasons', 40, y);
-    y += 16;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10);
-    for (const [reason, count] of stats.topReasons) {
-      doc.text(`• (${count}) ${reason.slice(0, 95)}`, 44, y);
-      y += 14;
-    }
-  }
-
-  doc.save(`communeucate-analytics-${stats.periodKey}-${new Date().toISOString().slice(0, 10)}.pdf`);
-  toast('Analytics PDF report exported.');
+  doc.save(`communeucate-reports-${stats.periodKey}-${new Date().toISOString().slice(0, 10)}.pdf`);
+  toast('Reports PDF exported.');
 }
 
 async function exportAnalyticsExcel(stats, auditLogs, toast) {
@@ -501,25 +547,31 @@ async function exportAnalyticsExcel(stats, auditLogs, toast) {
 
   const summarySheet = workbook.addWorksheet('Summary & Charts');
   summarySheet.columns = [{ width: 34 }, { width: 22 }, { width: 22 }, { width: 22 }];
-  summarySheet.addRow(['CommNEUcate Admin Analytics Summary']).font = { bold: true, size: 14 };
+  summarySheet.addRow(['CommNEUcate Admin Reports & Analytics']).font = { bold: true, size: 14 };
   summarySheet.addRow([`Period: ${stats.periodLabel}`, `Range: ${stats.rangeLabel}`, `Generated: ${new Date().toLocaleString()}`]);
   summarySheet.addRow([]);
-  const headerRow = summarySheet.addRow(['Metric', 'Selected Period', 'Previous Period', '% Change']);
-  headerRow.font = { bold: true };
+  summarySheet.addRow(['Metric', 'Selected Period', 'Previous Period / Context', '% Change']).font = { bold: true };
+  summarySheet.addRow(['Total Reports Submitted', stats.totalReportsCount, `All-time: ${stats.allTimeReportsCount}`, '-']);
+  summarySheet.addRow(['Reports Approved', stats.reportsApprovedCount, `Awaiting: ${stats.reportsAwaitingApprovalCount}`, '-']);
+  summarySheet.addRow(['Revalidations to Review', stats.revalidationsToReviewCount, 'Active queue', '-']);
+  summarySheet.addRow(['Approved Users', stats.approvedUsersCount, `Pending: ${stats.pendingUsersCount}`, '-']);
   summarySheet.addRow(['Denied / Removed Accounts', stats.curAccountsTotal, stats.prevAccountsTotal, stats.accountsTrend.text]);
   summarySheet.addRow(['Denied / Removed Reports', stats.curReportsTotal, stats.prevReportsTotal, stats.reportsTrend.text]);
-  summarySheet.addRow(['Combined Denials & Removals', stats.curCombined, stats.prevCombined, stats.combinedTrend.text]);
-  summarySheet.addRow(['Current Pending Backlog', stats.pendingBacklog, '-', '-']);
   summarySheet.addRow([]);
 
-  summarySheet.addRow(['Top Reasons', 'Count']).font = { bold: true };
-  for (const [reason, count] of stats.topReasons) {
-    summarySheet.addRow([reason, count]);
+  summarySheet.addRow(['Reports by Category', 'Count']).font = { bold: true };
+  for (const [cat, count] of stats.categoryEntries) {
+    summarySheet.addRow([cat, count]);
   }
 
   const snapshots = getChartSnapshots();
   let imageRow = summarySheet.rowCount + 2;
-  for (const [label, key] of [['Trend Chart', 'trend'], ['Period Comparison', 'compare'], ['Breakdown Chart', 'breakdown']]) {
+  for (const [label, key] of [
+    ['Trend Chart', 'trend'],
+    ['Period Comparison', 'compare'],
+    ['Reports by Category', 'category'],
+    ['Actions & Approvals Breakdown', 'actions'],
+  ]) {
     if (!snapshots[key]) continue;
     summarySheet.getCell(`A${imageRow}`).value = label;
     summarySheet.getCell(`A${imageRow}`).font = { bold: true };
@@ -554,10 +606,10 @@ async function exportAnalyticsExcel(stats, auditLogs, toast) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `communeucate-analytics-${stats.periodKey}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  link.download = `communeucate-reports-${stats.periodKey}-${new Date().toISOString().slice(0, 10)}.xlsx`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast('Analytics Excel workbook exported.');
+  toast('Reports Excel workbook exported.');
 }
 
 export function renderAnalyticsView({ container, data, toast }) {
@@ -577,7 +629,7 @@ export function renderAnalyticsView({ container, data, toast }) {
       </div>
       <div class="analytics-toolbar">
         <div class="period-filter" role="group" aria-label="Timeframe filter">
-          ${Object.entries(PERIOD_CONFIG).map(([key, cfg]) => `<button type="button" class="period-btn${activePeriod === key ? ' active' : ''}" data-period="${key}">${key[0].toUpperCase() + key.slice(1)}</button>`).join('')}
+          ${Object.keys(PERIOD_CONFIG).map(key => `<button type="button" class="period-btn${activePeriod === key ? ' active' : ''}" data-period="${key}">${key[0].toUpperCase() + key.slice(1)}</button>`).join('')}
         </div>
         <button type="button" class="admin-secondary" id="export-pdf-btn">Export PDF</button>
         <button type="button" class="admin-primary" id="export-excel-btn">Export Excel</button>
@@ -603,7 +655,30 @@ export function renderAnalyticsView({ container, data, toast }) {
       <article class="surface-card analytics-kpi">
         <span class="kpi-label">Pending Review Backlog</span>
         <strong>${stats.pendingBacklog}</strong>
-        <div class="kpi-foot"><span class="kpi-trend flat">● Active queue</span><small>Users + Reports</small></div>
+        <div class="kpi-foot"><span class="kpi-trend flat">● Active queue</span><small>${stats.pendingUsersCount} users · ${stats.reportsAwaitingApprovalCount} reports</small></div>
+      </article>
+    </div>
+
+    <div class="analytics-kpis">
+      <article class="surface-card analytics-kpi">
+        <span class="kpi-label">Total Reports Submitted</span>
+        <strong>${stats.totalReportsCount}</strong>
+        <div class="kpi-foot"><span class="kpi-trend flat">● Selected period</span><small>All-time: ${stats.allTimeReportsCount}</small></div>
+      </article>
+      <article class="surface-card analytics-kpi">
+        <span class="kpi-label">Reports Approved</span>
+        <strong>${stats.reportsApprovedCount}</strong>
+        <div class="kpi-foot"><span class="kpi-trend drop">● Published</span><small>Awaiting: ${stats.reportsAwaitingApprovalCount}</small></div>
+      </article>
+      <article class="surface-card analytics-kpi">
+        <span class="kpi-label">Revalidations to Review</span>
+        <strong>${stats.revalidationsToReviewCount}</strong>
+        <div class="kpi-foot"><span class="kpi-trend ${stats.revalidationsToReviewCount > 0 ? 'spike' : 'flat'}">● Resubmitted</span><small>In approval queue</small></div>
+      </article>
+      <article class="surface-card analytics-kpi">
+        <span class="kpi-label">Approved Users</span>
+        <strong>${stats.approvedUsersCount}</strong>
+        <div class="kpi-foot"><span class="kpi-trend drop">● Active access</span><small>Pending users: ${stats.pendingUsersCount}</small></div>
       </article>
     </div>
 
@@ -624,38 +699,19 @@ export function renderAnalyticsView({ container, data, toast }) {
       </article>
       <article class="surface-card analytics-chart-card">
         <div class="chart-card-head">
-          <h2>Breakdown by Category &amp; Action</h2>
-          <small>${stats.curCombined} total events</small>
+          <h2>Reports by Category</h2>
+          <small>${stats.totalReportsCount} reports in range</small>
         </div>
-        <div class="chart-canvas-wrap"><canvas id="chart-breakdown"></canvas></div>
+        <div class="chart-canvas-wrap"><canvas id="chart-category"></canvas></div>
+      </article>
+      <article class="surface-card analytics-chart-card analytics-chart-wide">
+        <div class="chart-card-head">
+          <h2>Actions &amp; Approvals Breakdown</h2>
+          <small>Submissions, approvals, revalidations &amp; moderation</small>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="chart-actions"></canvas></div>
       </article>
     </div>
-
-    <article class="surface-card analytics-summary-card">
-      <div class="chart-card-head">
-        <h2>Compiled Summary Report</h2>
-        <small>Auto-generated for ${esc(stats.rangeLabel)}</small>
-      </div>
-      <p class="analytics-summary-copy">
-        During <strong>${esc(stats.rangeLabel)}</strong>, administrators recorded <strong>${stats.curAccountsTotal}</strong> denied/removed accounts
-        (${esc(stats.accountsTrend.text)} vs. ${esc(stats.prevRangeLabel)}) and <strong>${stats.curReportsTotal}</strong> denied/removed reports
-        (${esc(stats.reportsTrend.text)}). Exports include all three chart snapshots embedded directly in the document.
-      </p>
-      <div class="analytics-summary-columns">
-        <div>
-          <h3>Top Denial &amp; Removal Reasons</h3>
-          ${stats.topReasons.length
-            ? `<ul class="reason-summary-list">${stats.topReasons.map(([reason, count]) => `<li><span>${esc(reason)}</span><strong>${count}</strong></li>`).join('')}</ul>`
-            : '<p class="muted-note">No denials or removals recorded in this period.</p>'}
-        </div>
-        <div>
-          <h3>Recent Events in Selected Range</h3>
-          ${[...stats.curAccountsList, ...stats.curReportsList].length
-            ? `<ul class="reason-summary-list">${[...stats.curAccountsList, ...stats.curReportsList].sort((a, b) => b.at - a.at).slice(0, 6).map(ev => `<li><span><strong>${esc(ev.label)}</strong> · ${esc(ev.reason)}</span><small>${esc(ev.at.toLocaleDateString())}</small></li>`).join('')}</ul>`
-            : '<p class="muted-note">No moderation events in this timeframe.</p>'}
-        </div>
-      </div>
-    </article>
   `;
 
   container.querySelectorAll('[data-period]').forEach(btn => {
