@@ -209,12 +209,34 @@ function computeAnalytics(data, periodKey) {
   const curCombined = curAccountsTotal + curReportsTotal;
   const prevCombined = prevAccountsTotal + prevReportsTotal;
 
-  // Separate Category Graph: all reports in the selected period grouped by category
+  // Trend series: Total Reports vs Items Claimed over selected buckets
+  const totalReportSeriesMap = new Map(currentBuckets.map(b => [b.key, 0]));
+  const claimedItemSeriesMap = new Map(currentBuckets.map(b => [b.key, 0]));
+
   const allReports = data.reports || [];
   const reportsInPeriod = allReports.filter(r => {
     const d = new Date(r.created_at);
     return !Number.isNaN(d.getTime()) && d >= rangeStart && d < rangeEnd;
   });
+
+  for (const report of allReports) {
+    const created = new Date(report.created_at);
+    if (!Number.isNaN(created.getTime())) {
+      const k = bucketKey(created, cfg.unit);
+      if (totalReportSeriesMap.has(k)) {
+        totalReportSeriesMap.set(k, totalReportSeriesMap.get(k) + 1);
+      }
+    }
+    if (!report.deleted_at && report.status === 'claimed') {
+      const claimedAt = new Date(report.reviewed_at || report.created_at);
+      if (!Number.isNaN(claimedAt.getTime())) {
+        const ck = bucketKey(claimedAt, cfg.unit);
+        if (claimedItemSeriesMap.has(ck)) {
+          claimedItemSeriesMap.set(ck, claimedItemSeriesMap.get(ck) + 1);
+        }
+      }
+    }
+  }
 
   const categoryMap = new Map();
   for (const report of reportsInPeriod) {
@@ -250,6 +272,8 @@ function computeAnalytics(data, periodKey) {
     rangeLabel: `${rangeStart.toLocaleDateString()} – ${new Date(rangeEnd.getTime() - 1).toLocaleDateString()}`,
     prevRangeLabel: `${prevStart.toLocaleDateString()} – ${new Date(rangeStart.getTime() - 1).toLocaleDateString()}`,
     labels: currentBuckets.map(b => b.label),
+    totalReportSeries: currentBuckets.map(b => totalReportSeriesMap.get(b.key) || 0),
+    claimedItemSeries: currentBuckets.map(b => claimedItemSeriesMap.get(b.key) || 0),
     accountSeries: currentBuckets.map(b => curAccountCounts.get(b.key) || 0),
     reportSeries: currentBuckets.map(b => curReportCounts.get(b.key) || 0),
     curAccountsTotal,
@@ -316,20 +340,20 @@ function renderCharts(stats) {
         labels: stats.labels,
         datasets: [
           {
-            label: 'Denied / Removed Accounts',
-            data: stats.accountSeries,
-            borderColor: danger,
-            backgroundColor: 'rgba(220, 38, 38, 0.12)',
+            label: 'Total Reports',
+            data: stats.totalReportSeries,
+            borderColor: accent,
+            backgroundColor: 'rgba(29, 78, 216, 0.12)',
             borderWidth: 2.5,
             tension: 0.3,
             fill: true,
             pointRadius: 3.5,
           },
           {
-            label: 'Denied / Removed Reports',
-            data: stats.reportSeries,
-            borderColor: warning,
-            backgroundColor: 'rgba(217, 119, 6, 0.12)',
+            label: 'Items Claimed',
+            data: stats.claimedItemSeries,
+            borderColor: success,
+            backgroundColor: 'rgba(5, 150, 105, 0.12)',
             borderWidth: 2.5,
             tension: 0.3,
             fill: true,
@@ -503,7 +527,7 @@ async function exportAnalyticsPdf(stats, toast) {
   y += 8;
   if (snapshots.trend) {
     doc.setFont('helvetica', 'bold');
-    doc.text('Denial & Removal Trend Over Time', 40, y);
+    doc.text('Total Reports & Items Claimed Over Time', 40, y);
     y += 8;
     doc.addImage(snapshots.trend, 'PNG', 40, y, pageWidth - 80, 175);
     y += 192;
@@ -567,7 +591,7 @@ async function exportAnalyticsExcel(stats, auditLogs, toast) {
   const snapshots = getChartSnapshots();
   let imageRow = summarySheet.rowCount + 2;
   for (const [label, key] of [
-    ['Trend Chart', 'trend'],
+    ['Total Reports & Items Claimed Trend', 'trend'],
     ['Period Comparison', 'compare'],
     ['Reports by Category', 'category'],
     ['Actions & Approvals Breakdown', 'actions'],
@@ -685,7 +709,7 @@ export function renderAnalyticsView({ container, data, toast }) {
     <div class="analytics-charts-grid">
       <article class="surface-card analytics-chart-card analytics-chart-wide">
         <div class="chart-card-head">
-          <h2>Denial &amp; Removal Trend Over Time</h2>
+          <h2>Total Reports &amp; Items Claimed Over Time</h2>
           <small>${esc(stats.rangeLabel)}</small>
         </div>
         <div class="chart-canvas-wrap"><canvas id="chart-trend"></canvas></div>
