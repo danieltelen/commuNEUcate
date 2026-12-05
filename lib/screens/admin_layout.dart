@@ -1,5 +1,9 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../services/push_notification_service.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_approvals_screen.dart';
 import 'admin_scan_screen.dart';
@@ -15,6 +19,134 @@ class AdminLayout extends StatefulWidget {
 
 class _AdminLayoutState extends State<AdminLayout> {
   int _currentIndex = 0;
+  StreamSubscription<Map<String, dynamic>>? _tapSub;
+  RealtimeChannel? _adminReportsChannel;
+  RealtimeChannel? _adminClaimsChannel;
+  RealtimeChannel? _adminMessagesChannel;
+
+  @override
+  void initState() {
+    super.initState();
+    _setupAdminNotifications();
+  }
+
+  Future<void> _setupAdminNotifications() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    final push = PushNotificationService();
+    await push.init(requestPermission: true);
+    if (user != null) {
+      await push.saveUserContext(userId: user.id, role: 'admin');
+      await push.registerBackgroundSync();
+      await push.runBackgroundSync();
+    }
+
+    _tapSub = push.onNotificationTap.listen(_handleNotificationTap);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final pending = push.consumePendingTap();
+      if (pending != null) {
+        _handleNotificationTap(pending);
+      }
+    });
+
+    final supabase = Supabase.instance.client;
+    try {
+      _adminReportsChannel = supabase
+          .channel('admin:reports_push')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.insert,
+            schema: 'public',
+            table: 'reports',
+            callback: (payload) {
+              final r = payload.newRecord;
+              if (r['status'] == 'pending_review') {
+                unawaited(
+                  push.showNotification(
+                    stableKey: 'admin_rpt_${r['id']}_v${r['revalidation_count'] ?? 0}',
+                    title: 'New Found Item Report',
+                    body:
+                        '"${r['item_name'] ?? 'Item'}" at ${r['location_found'] ?? 'campus'} needs approval.',
+                    payload: {'target': 'admin_approvals', 'reportId': r['id']},
+                  ),
+                );
+              }
+            },
+          )
+          .subscribe();
+
+      _adminClaimsChannel = supabase
+          .channel('admin:claims_push')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.insert,
+            schema: 'public',
+            table: 'claims',
+            callback: (payload) {
+              final c = payload.newRecord;
+              if (c['status'] == 'pending') {
+                unawaited(
+                  push.showNotification(
+                    stableKey: 'admin_claim_${c['id']}',
+                    title: 'New Ownership Claim Request',
+                    body:
+                        'A user submitted a claim for report #${c['report_id']}. Tap to verify.',
+                    payload: {
+                      'target': 'admin_approvals',
+                      'reportId': c['report_id'],
+                    },
+                  ),
+                );
+              }
+            },
+          )
+          .subscribe();
+
+      if (user != null) {
+        _adminMessagesChannel = supabase
+            .channel('admin:messages_push')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.insert,
+              schema: 'public',
+              table: 'messages',
+              callback: (payload) {
+                final m = payload.newRecord;
+                if (m['receiver_id'] == user.id) {
+                  unawaited(
+                    push.showNotification(
+                      stableKey: 'chat_${m['id']}',
+                      title: 'New User Message',
+                      body: m['content']?.toString() ?? '',
+                      payload: {'target': 'admin_messages'},
+                    ),
+                  );
+                }
+              },
+            )
+            .subscribe();
+      }
+    } catch (e) {
+      debugPrint('Admin realtime push setup error: $e');
+    }
+  }
+
+  void _handleNotificationTap(Map<String, dynamic> payload) {
+    if (!mounted) return;
+    final target = payload['target']?.toString() ?? 'admin_approvals';
+    final nextIndex = switch (target) {
+      'admin_disputes' => 3,
+      'admin_settings' => 4,
+      _ => 1,
+    };
+    setState(() => _currentIndex = nextIndex);
+  }
+
+  @override
+  void dispose() {
+    _tapSub?.cancel();
+    final supabase = Supabase.instance.client;
+    if (_adminReportsChannel != null) supabase.removeChannel(_adminReportsChannel!);
+    if (_adminClaimsChannel != null) supabase.removeChannel(_adminClaimsChannel!);
+    if (_adminMessagesChannel != null) supabase.removeChannel(_adminMessagesChannel!);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

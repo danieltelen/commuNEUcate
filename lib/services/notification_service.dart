@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'push_notification_service.dart';
 
 class NotificationService extends ChangeNotifier {
   static final NotificationService _instance = NotificationService._internal();
@@ -26,6 +27,13 @@ class NotificationService extends ChangeNotifier {
   }
 
   Future<void> init() async {
+    final user = _supabase.auth.currentUser;
+    final push = PushNotificationService();
+    await push.init(requestPermission: true);
+    if (user != null) {
+      await push.saveUserContext(userId: user.id, role: 'user');
+      await push.registerBackgroundSync();
+    }
     await loadReadStatus();
     await fetchNotifications();
     setupRealtime();
@@ -315,6 +323,7 @@ class NotificationService extends ChangeNotifier {
       _notifications = combined;
       _isLoading = false;
       notifyListeners();
+      unawaited(_dispatchLocalNotifications(combined));
     } catch (e) {
       debugPrint('Error fetching notifications: $e');
       _isLoading = false;
@@ -363,19 +372,60 @@ class NotificationService extends ChangeNotifier {
             table: 'messages',
             callback: (payload) {
               final newRecord = payload.newRecord;
-              if (newRecord['receiver_id'] == user.id &&
-                  newRecord['content']?.toString().startsWith(
-                        '[SYSTEM_ALERT]',
-                      ) ==
-                      true) {
+              if (newRecord['receiver_id'] != user.id) return;
+              final content = newRecord['content']?.toString() ?? '';
+              if (content.startsWith('[SYSTEM_ALERT]')) {
                 debugPrint('Realtime message alert received');
                 fetchNotifications();
+              } else if (content.isNotEmpty) {
+                unawaited(
+                  PushNotificationService().showNotification(
+                    stableKey: 'chat_${newRecord['id']}',
+                    title: 'New Message',
+                    body: content,
+                    payload: {
+                      'target': 'chat',
+                      'reportId': newRecord['item_id'],
+                      'peerId': newRecord['sender_id'],
+                    },
+                  ),
+                );
               }
             },
           )
           .subscribe();
     } catch (e) {
       debugPrint('Error setting up Realtime: $e');
+    }
+  }
+
+  Future<void> _dispatchLocalNotifications(
+    List<Map<String, dynamic>> items,
+  ) async {
+    final push = PushNotificationService();
+    final pushable = items.where((item) => item['type'] != 'report_submitted').toList();
+    if (!(await push.isAlreadySeeded())) {
+      await push.seedKeys(pushable.map((e) => e['id'].toString()));
+      return;
+    }
+
+    for (final item in pushable.take(5)) {
+      final type = item['type']?.toString() ?? '';
+      final report = item['report'] as Map?;
+      Map<String, dynamic> payload;
+      if (type == 'unclaimed_broadcast') {
+        payload = {'target': 'unclaimed_list'};
+      } else if (report != null && report['id'] != null) {
+        payload = {'target': 'item_detail', 'reportId': report['id']};
+      } else {
+        payload = {'target': 'alerts'};
+      }
+      await push.showNotification(
+        stableKey: item['id'].toString(),
+        title: item['title']?.toString() ?? 'CommNEUcate Alert',
+        body: item['subtitle']?.toString() ?? '',
+        payload: payload,
+      );
     }
   }
 

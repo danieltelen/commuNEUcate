@@ -13,75 +13,25 @@ class AdminScanScreen extends StatefulWidget {
   State<AdminScanScreen> createState() => _AdminScanScreenState();
 }
 
-class _AdminScanScreenState extends State<AdminScanScreen>
-    with WidgetsBindingObserver {
+class _AdminScanScreenState extends State<AdminScanScreen> {
   final MobileScannerController _controller = MobileScannerController(
-    autoStart: false,
+    autoStart: true,
     facing: CameraFacing.back,
     detectionSpeed: DetectionSpeed.noDuplicates,
     formats: const [BarcodeFormat.qrCode],
   );
-  StreamSubscription<BarcodeCapture>? _barcodeSubscription;
-  CameraFacing _facing = CameraFacing.back;
   bool _isProcessing = false;
-  bool _isStarting = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _barcodeSubscription = _controller.barcodes.listen(_onDetect);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_startWithFallback());
-    });
-  }
-
-  Future<void> _startWithFallback({bool allowFallback = true}) async {
-    if (!mounted || _isStarting) return;
-    _isStarting = true;
-    try {
-      await _controller.start(cameraDirection: _facing);
-      final error = _controller.value.error;
-      if (error != null &&
-          allowFallback &&
-          error.errorCode != MobileScannerErrorCode.permissionDenied) {
-        final nextFacing = _facing == CameraFacing.back
-            ? CameraFacing.front
-            : CameraFacing.back;
-        await _controller.stop();
-        _facing = nextFacing;
-        await _controller.start(cameraDirection: _facing);
-      }
-    } catch (error) {
-      debugPrint('Could not start QR scanner: $error');
-    } finally {
-      _isStarting = false;
-    }
   }
 
   Future<void> _restartScanner() async {
     if (!mounted) return;
     setState(() => _isProcessing = false);
     await _controller.stop();
-    await _startWithFallback();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!_controller.value.isInitialized) return;
-    switch (state) {
-      case AppLifecycleState.detached:
-      case AppLifecycleState.hidden:
-      case AppLifecycleState.paused:
-        return;
-      case AppLifecycleState.resumed:
-        _barcodeSubscription ??= _controller.barcodes.listen(_onDetect);
-        if (!_isProcessing) unawaited(_startWithFallback(allowFallback: false));
-      case AppLifecycleState.inactive:
-        unawaited(_barcodeSubscription?.cancel());
-        _barcodeSubscription = null;
-        unawaited(_controller.stop());
-    }
+    await _controller.start();
   }
 
   void _onDetect(BarcodeCapture capture) {
@@ -141,7 +91,7 @@ class _AdminScanScreenState extends State<AdminScanScreen>
           Future.delayed(const Duration(seconds: 2), () {
             if (mounted) {
               setState(() => _isProcessing = false);
-              _startWithFallback(allowFallback: false);
+              _controller.start();
             }
           });
         } else {
@@ -331,7 +281,7 @@ class _AdminScanScreenState extends State<AdminScanScreen>
 
     if (mounted) {
       setState(() => _isProcessing = false);
-      await _startWithFallback(allowFallback: false);
+      await _controller.start();
     }
   }
 
@@ -343,7 +293,7 @@ class _AdminScanScreenState extends State<AdminScanScreen>
       Future.delayed(const Duration(seconds: 2), () {
         if (mounted) {
           setState(() => _isProcessing = false);
-          _startWithFallback(allowFallback: false);
+          _controller.start();
         }
       });
     }
@@ -351,9 +301,6 @@ class _AdminScanScreenState extends State<AdminScanScreen>
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    unawaited(_barcodeSubscription?.cancel());
-    _barcodeSubscription = null;
     super.dispose();
     unawaited(_controller.dispose());
   }
@@ -377,10 +324,12 @@ class _AdminScanScreenState extends State<AdminScanScreen>
         children: [
           MobileScanner(
             controller: _controller,
-            placeholderBuilder: (context, child) => const Center(
+            onDetect: _onDetect,
+            useAppLifecycleState: true,
+            placeholderBuilder: (context) => const Center(
               child: CircularProgressIndicator(color: Color(0xFF0FE0B0)),
             ),
-            errorBuilder: (context, error, child) {
+            errorBuilder: (context, error) {
               final details = error.errorDetails?.message;
               final errorText = details != null && details.isNotEmpty
                   ? '${error.errorCode.name}: $details'

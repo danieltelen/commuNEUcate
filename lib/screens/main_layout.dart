@@ -1,10 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/notification_service.dart';
+import '../services/push_notification_service.dart';
 import 'home_screen.dart';
 import 'browse_screen.dart';
 import 'report_screen.dart';
 import 'alerts_screen.dart';
 import 'profile_screen.dart';
+import 'item_details_screen.dart';
+import 'unclaimed_items_list_screen.dart';
+import 'chat_screen.dart';
 
 class MainLayout extends StatefulWidget {
   const MainLayout({super.key});
@@ -16,11 +23,69 @@ class MainLayout extends StatefulWidget {
 class _MainLayoutState extends State<MainLayout> {
   int _currentIndex = 0;
 
+  StreamSubscription<Map<String, dynamic>>? _tapSub;
+
   @override
   void initState() {
     super.initState();
     NotificationService().addListener(_onNotificationsChanged);
     NotificationService().init();
+    _tapSub = PushNotificationService().onNotificationTap.listen(_handleNotificationTap);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final pending = PushNotificationService().consumePendingTap();
+      if (pending != null) {
+        _handleNotificationTap(pending);
+      }
+    });
+  }
+
+  Future<void> _handleNotificationTap(Map<String, dynamic> payload) async {
+    if (!mounted) return;
+    final target = payload['target']?.toString() ?? 'alerts';
+    if (target == 'unclaimed_list') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const UnclaimedItemsListScreen()),
+      );
+      return;
+    }
+    if (target == 'item_detail' && payload['reportId'] != null) {
+      try {
+        final item = await Supabase.instance.client
+            .from('reports')
+            .select('*')
+            .eq('id', payload['reportId'])
+            .maybeSingle();
+        if (item != null && mounted) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ItemDetailsScreen(item: Map<String, dynamic>.from(item)),
+            ),
+          );
+          return;
+        }
+      } catch (_) {}
+    }
+    if (target == 'chat' && payload['reportId'] != null) {
+      final userId = Supabase.instance.client.auth.currentUser?.id;
+      if (userId != null && mounted) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ChatScreen(
+              itemId: payload['reportId'].toString(),
+              receiverId: (payload['peerId'] ?? userId).toString(),
+              chatTitle: 'Messages',
+            ),
+          ),
+        );
+        return;
+      }
+    }
+    if (mounted) {
+      setState(() => _currentIndex = 3);
+    }
   }
 
   void _onNotificationsChanged() {
@@ -31,6 +96,7 @@ class _MainLayoutState extends State<MainLayout> {
 
   @override
   void dispose() {
+    _tapSub?.cancel();
     NotificationService().removeListener(_onNotificationsChanged);
     super.dispose();
   }

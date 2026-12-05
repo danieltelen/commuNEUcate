@@ -10,3 +10,7 @@
 -keep class dev.steenbakker.mobile_scanner.** { *; }
 -keep class androidx.camera.** { *; }
 -keepclassmembers class * extends androidx.camera.core.impl.CameraConfig { *; }
+
+# Keep local notifications & workmanager classes
+-keep class com.dexterous.** { *; }
+-keep class dev.fluttercommunity.workmanager.** { *; }

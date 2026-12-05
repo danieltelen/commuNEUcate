@@ -7,10 +7,11 @@ plugins {
 
 android {
     namespace 'com.communeucate'
-    compileSdk flutter.compileSdkVersion
+    compileSdk Math.max(flutter.compileSdkVersion.toString().toInteger(), 37)
     ndkVersion flutter.ndkVersion
 
     compileOptions {
+        coreLibraryDesugaringEnabled true
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
@@ -21,10 +22,11 @@ android {
 
     defaultConfig {
         applicationId 'com.communeucate'
-        minSdk flutter.minSdkVersion
+        minSdk Math.max(flutter.minSdkVersion.toString().toInteger(), 24)
         targetSdk flutter.targetSdkVersion
         versionCode flutter.versionCode
         versionName flutter.versionName
+        multiDexEnabled true
     }
 
     buildTypes {
@@ -40,4 +42,8 @@ android {
 
 flutter {
     source '../..'
+}
+
+dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
 }

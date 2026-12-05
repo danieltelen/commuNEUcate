@@ -1,5 +1,10 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:workmanager/workmanager.dart';
+import 'services/push_notification_service.dart';
 import 'theme/app_theme.dart';
 import 'theme/app_theme_controller.dart';
 import 'screens/login_screen.dart';
@@ -9,9 +14,14 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Supabase.initialize(
-    url: 'https://xsehqejkzjnlhoniozxb.supabase.co',
-    publishableKey: 'sb_publishable_uqT0sdPo5cwm-grSyI6-Ig_xphbjwCC',
+    url: supabaseProjectUrl,
+    publishableKey: supabasePublishableKey,
   );
+
+  if (!kIsWeb && Platform.isAndroid) {
+    await Workmanager().initialize(notificationBackgroundDispatcher);
+  }
+  await PushNotificationService().init();
 
   final themeController = await AppThemeController.load();
   runApp(QRASApp(themeController: themeController));
