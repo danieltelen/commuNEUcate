@@ -16,99 +16,92 @@ class AdminScanScreen extends StatefulWidget {
 
 class _AdminScanScreenState extends State<AdminScanScreen>
     with WidgetsBindingObserver {
-  MobileScannerController? _controller;
+  final MobileScannerController _controller = MobileScannerController(
+    autoStart: false,
+    facing: CameraFacing.back,
+    detectionSpeed: DetectionSpeed.noDuplicates,
+    formats: const [BarcodeFormat.qrCode],
+    useNewCameraSelector: true,
+  );
   StreamSubscription<BarcodeCapture>? _barcodeSubscription;
   final ImagePicker _imagePicker = ImagePicker();
+  CameraFacing _facing = CameraFacing.back;
   bool _isProcessing = false;
-  bool _hasPermission = false;
-  bool _checkingPermission = true;
-  int _scannerGeneration = 0;
+  bool _isStarting = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _checkPermission();
+    _barcodeSubscription = _controller.barcodes.listen(_onDetect);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_startWithFallback());
+    });
   }
 
-  MobileScannerController _initController() {
-    final ctrl = MobileScannerController(
-      autoStart: true,
-      detectionSpeed: DetectionSpeed.noDuplicates,
-      formats: const [BarcodeFormat.qrCode],
-    );
-    _barcodeSubscription?.cancel();
-    _barcodeSubscription = ctrl.barcodes.listen(_onDetect);
-    return ctrl;
-  }
-
-  Future<void> _checkPermission() async {
-    final status = await Permission.camera.request();
-    if (!mounted) return;
-    if (status.isGranted) {
-      setState(() {
-        _hasPermission = true;
-        _checkingPermission = false;
-        _controller ??= _initController();
-      });
-    } else {
-      setState(() {
-        _hasPermission = false;
-        _checkingPermission = false;
-      });
-    }
-  }
-
-  Future<void> _startScanner() async {
-    final ctrl = _controller;
-    if (!mounted || !_hasPermission || ctrl == null) return;
-    if (ctrl.value.isRunning) return;
+  Future<void> _startWithFallback({bool allowFallback = true}) async {
+    if (!mounted || _isStarting) return;
+    _isStarting = true;
     try {
-      await ctrl.start();
+      await _controller.start(cameraDirection: _facing);
+      final error = _controller.value.error;
+      if (error != null &&
+          allowFallback &&
+          error.errorCode != MobileScannerErrorCode.permissionDenied) {
+        final nextFacing = _facing == CameraFacing.back
+            ? CameraFacing.front
+            : CameraFacing.back;
+        await _controller.stop();
+        _facing = nextFacing;
+        await _controller.start(cameraDirection: _facing);
+      }
     } catch (error) {
       debugPrint('Could not start QR scanner: $error');
+    } finally {
+      _isStarting = false;
     }
   }
 
   Future<void> _restartScanner() async {
-    if (!_hasPermission || !mounted) return;
-    final previous = _controller;
-    await _barcodeSubscription?.cancel();
-    _barcodeSubscription = null;
     if (!mounted) return;
+    setState(() => _isProcessing = false);
+    await _controller.stop();
+    await _startWithFallback();
+  }
 
-    setState(() {
-      _isProcessing = false;
-      _scannerGeneration++;
-      _controller = _initController();
-    });
-
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await previous?.dispose();
-    });
+  Future<void> _switchCamera() async {
+    if (!mounted || _isStarting) return;
+    _facing = _facing == CameraFacing.back
+        ? CameraFacing.front
+        : CameraFacing.back;
+    await _restartScanner();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final ctrl = _controller;
-    if (!_hasPermission || ctrl == null) return;
-    if (state == AppLifecycleState.resumed) {
-      _startScanner();
-    } else if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.paused) {
-      ctrl.stop();
+    if (!_controller.value.isInitialized) return;
+    switch (state) {
+      case AppLifecycleState.detached:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+        return;
+      case AppLifecycleState.resumed:
+        _barcodeSubscription ??= _controller.barcodes.listen(_onDetect);
+        if (!_isProcessing) unawaited(_startWithFallback(allowFallback: false));
+      case AppLifecycleState.inactive:
+        unawaited(_barcodeSubscription?.cancel());
+        _barcodeSubscription = null;
+        unawaited(_controller.stop());
     }
   }
 
   Future<void> _scanFromGallery() async {
-    final ctrl = _controller;
-    if (_isProcessing || ctrl == null) return;
+    if (_isProcessing) return;
     final picked = await _imagePicker.pickImage(source: ImageSource.gallery);
     if (picked == null || !mounted) return;
 
     try {
-      final capture = await ctrl.analyzeImage(picked.path);
+      final capture = await _controller.analyzeImage(picked.path);
       if (capture == null || capture.barcodes.isEmpty) {
         _showError('No QR code found in the selected image.');
         return;
@@ -116,6 +109,40 @@ class _AdminScanScreenState extends State<AdminScanScreen>
       await _handleRawCode(capture.barcodes.first.rawValue ?? '');
     } catch (_) {
       _showError('Could not read QR code from that image.');
+    }
+  }
+
+  Future<void> _enterCodeManually() async {
+    if (_isProcessing) return;
+    final textController = TextEditingController();
+    final entered = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        title: const Text('Enter Claim QR / Report ID'),
+        content: TextField(
+          controller: textController,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: 'e.g. CLAIM:12 or 12',
+          ),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, textController.text),
+            child: const Text('Look up'),
+          ),
+        ],
+      ),
+    );
+    textController.dispose();
+    if (entered != null && entered.trim().isNotEmpty && mounted) {
+      await _handleRawCode(entered.trim());
     }
   }
 
@@ -130,10 +157,10 @@ class _AdminScanScreenState extends State<AdminScanScreen>
     final code = rawCode.trim();
     if (_isProcessing || code.isEmpty) return;
     setState(() => _isProcessing = true);
-    await _controller?.stop();
+    await _controller.stop();
 
     try {
-      final normalized = code.startsWith('CLAIM:')
+      final normalized = code.toUpperCase().startsWith('CLAIM:')
           ? code.substring(6).trim()
           : code;
       final parsedId = int.tryParse(normalized);
@@ -176,7 +203,7 @@ class _AdminScanScreenState extends State<AdminScanScreen>
           Future.delayed(const Duration(seconds: 2), () {
             if (mounted) {
               setState(() => _isProcessing = false);
-              _startScanner();
+              _startWithFallback(allowFallback: false);
             }
           });
         } else {
@@ -365,7 +392,7 @@ class _AdminScanScreenState extends State<AdminScanScreen>
 
     if (mounted) {
       setState(() => _isProcessing = false);
-      await _startScanner();
+      await _startWithFallback(allowFallback: false);
     }
   }
 
@@ -377,7 +404,7 @@ class _AdminScanScreenState extends State<AdminScanScreen>
       Future.delayed(const Duration(seconds: 2), () {
         if (mounted) {
           setState(() => _isProcessing = false);
-          _startScanner();
+          _startWithFallback(allowFallback: false);
         }
       });
     }
@@ -387,55 +414,13 @@ class _AdminScanScreenState extends State<AdminScanScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_barcodeSubscription?.cancel());
-    _controller?.dispose();
+    _barcodeSubscription = null;
     super.dispose();
+    unawaited(_controller.dispose());
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_checkingPermission) {
-      return Scaffold(
-        backgroundColor: Colors.black,
-        appBar: AppBar(title: const Text('Scan to Claim'), automaticallyImplyLeading: false),
-        body: const Center(child: CircularProgressIndicator(color: Color(0xFF0FE0B0))),
-      );
-    }
-
-    if (!_hasPermission || _controller == null) {
-      return Scaffold(
-        backgroundColor: Colors.black,
-        appBar: AppBar(title: const Text('Scan to Claim'), automaticallyImplyLeading: false),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.camera_alt_outlined,
-                size: 64,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Camera permission is required',
-                style: TextStyle(color: Colors.white),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () async {
-                  if (await Permission.camera.isPermanentlyDenied) {
-                    await openAppSettings();
-                  }
-                  await _checkPermission();
-                },
-                child: const Text('Enable Camera'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final ctrl = _controller!;
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
@@ -443,83 +428,122 @@ class _AdminScanScreenState extends State<AdminScanScreen>
         automaticallyImplyLeading: false,
         actions: [
           IconButton(
+            tooltip: 'Enter Claim ID',
+            icon: const Icon(Icons.keyboard_outlined),
+            onPressed: _enterCodeManually,
+          ),
+          IconButton(
             tooltip: 'Scan QR from gallery',
             icon: const Icon(Icons.photo_library_outlined),
             onPressed: _scanFromGallery,
           ),
           IconButton(
+            tooltip: 'Switch camera',
+            icon: const Icon(Icons.cameraswitch_outlined),
+            onPressed: _switchCamera,
+          ),
+          IconButton(
             tooltip: 'Toggle flash',
             icon: const Icon(Icons.flash_on_outlined),
-            onPressed: () => ctrl.toggleTorch(),
+            onPressed: () => _controller.toggleTorch(),
           ),
         ],
       ),
       body: Stack(
         children: [
           MobileScanner(
-            key: ValueKey(_scannerGeneration),
-            controller: ctrl,
-            errorBuilder: (context, error, child) => Container(
-              color: Colors.black,
-              padding: const EdgeInsets.all(24),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.camera_alt_outlined,
-                      color: Color(0xFF0FE0B0),
-                      size: 48,
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Camera preview unavailable',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      error.errorCode == MobileScannerErrorCode.permissionDenied
-                          ? 'Allow camera access for CommNEUcate, then try again.'
-                          : 'Close other apps using the camera, or scan a QR image from your gallery.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white70),
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.center,
-                      children: [
-                        ElevatedButton.icon(
-                          onPressed: _restartScanner,
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('Try again'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: _scanFromGallery,
-                          icon: const Icon(Icons.photo_library_outlined),
-                          label: const Text('Pick QR Image'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+            controller: _controller,
+            placeholderBuilder: (context, child) => const Center(
+              child: CircularProgressIndicator(color: Color(0xFF0FE0B0)),
             ),
+            errorBuilder: (context, error, child) {
+              final details = error.errorDetails?.message;
+              final errorText = details != null && details.isNotEmpty
+                  ? '${error.errorCode.name}: $details'
+                  : error.errorCode.name;
+              return Container(
+                color: Colors.black,
+                padding: const EdgeInsets.all(24),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.camera_alt_outlined,
+                        color: Color(0xFF0FE0B0),
+                        size: 48,
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Camera preview unavailable',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        error.errorCode == MobileScannerErrorCode.permissionDenied
+                            ? 'Allow camera access for CommNEUcate, then try again.'
+                            : 'Close other apps using the camera, switch camera, or pick a QR image.\n($errorText)',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white70, fontSize: 13),
+                      ),
+                      const SizedBox(height: 18),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          if (error.errorCode == MobileScannerErrorCode.permissionDenied)
+                            ElevatedButton.icon(
+                              onPressed: () async {
+                                await openAppSettings();
+                                await _restartScanner();
+                              },
+                              icon: const Icon(Icons.settings),
+                              label: const Text('App Settings'),
+                            ),
+                          ElevatedButton.icon(
+                            onPressed: _restartScanner,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Try again'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _switchCamera,
+                            icon: const Icon(Icons.cameraswitch_outlined),
+                            label: const Text('Switch camera'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _scanFromGallery,
+                            icon: const Icon(Icons.photo_library_outlined),
+                            label: const Text('Pick QR Image'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _enterCodeManually,
+                            icon: const Icon(Icons.keyboard_outlined),
+                            label: const Text('Enter ID'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
           if (_isProcessing)
             const Center(
               child: CircularProgressIndicator(color: Color(0xFF0FE0B0)),
             ),
           ValueListenableBuilder<MobileScannerState>(
-            valueListenable: ctrl,
+            valueListenable: _controller,
             builder: (context, state, _) {
-              if (state.error != null) return const SizedBox.shrink();
+              if (state.error != null || !state.isRunning) {
+                return const SizedBox.shrink();
+              }
               return Center(
                 child: Container(
                   width: 250,
@@ -536,9 +560,11 @@ class _AdminScanScreenState extends State<AdminScanScreen>
             },
           ),
           ValueListenableBuilder<MobileScannerState>(
-            valueListenable: ctrl,
+            valueListenable: _controller,
             builder: (context, state, _) {
-              if (state.error != null) return const SizedBox.shrink();
+              if (state.error != null || !state.isRunning) {
+                return const SizedBox.shrink();
+              }
               return Positioned(
                 bottom: 40,
                 left: 0,
