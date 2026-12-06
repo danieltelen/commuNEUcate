@@ -134,7 +134,7 @@ function normalizeEvents({ profiles, reports, auditLogs }) {
         id: log.target_id,
         label: log.target_label || matched?.item_name || `Report #${log.target_id}`,
         category: matched?.category || 'Others',
-        reason: log.reason || (log.action === 'remove_report' ? 'Removed by admin' : 'Rejected report'),
+        reason: log.reason || (log.action === 'remove_report' ? 'Removed by administrator' : 'Rejected report'),
         action: log.action,
         at: new Date(log.created_at),
       });
@@ -150,7 +150,7 @@ function normalizeEvents({ profiles, reports, auditLogs }) {
       id: report.id,
       label: report.item_name || `Report #${report.id}`,
       category: report.category || 'Others',
-      reason: report.delete_reason || report.review_note || (report.deleted_at ? 'Removed by admin' : 'Rejected report'),
+      reason: report.delete_reason || report.review_note || (report.deleted_at ? 'Removed by administrator' : 'Rejected report'),
       action: report.deleted_at ? 'remove_report' : 'reject_report',
       at: new Date(report.deleted_at || report.reviewed_at || report.created_at),
     });
@@ -263,7 +263,7 @@ function computeAnalytics(data, periodKey) {
     { label: 'Reports Awaiting Approval', value: reportsAwaitingApprovalCount },
     { label: 'Revalidations to Review', value: revalidationsToReviewCount },
     { label: 'Approved Users', value: approvedUsersCount },
-    { label: 'Denied / Removed', value: curCombined },
+    { label: 'Total Removals', value: curCombined },
   ];
 
   return {
@@ -382,7 +382,7 @@ function renderCharts(stats) {
     chartInstances.set('compare', new window.Chart(compareCtx, {
       type: 'bar',
       data: {
-        labels: ['Denied Accounts', 'Denied Reports', 'Total Moderation'],
+        labels: ['Removed Accounts', 'Removed Reports', 'Total Removals'],
         datasets: [
           {
             label: 'Previous Period',
@@ -497,7 +497,7 @@ async function exportAnalyticsPdf(stats, toast) {
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(17);
-  doc.text('CommNEUcate — Admin Reports & Analytics', 40, y);
+  doc.text('CommNEUcate — Administrator Reports & Analytics', 40, y);
   y += 18;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
@@ -516,8 +516,9 @@ async function exportAnalyticsPdf(stats, toast) {
     `• Total Reports Submitted: ${stats.totalReportsCount} (All-time: ${stats.allTimeReportsCount})`,
     `• Reports Approved: ${stats.reportsApprovedCount}  |  Awaiting Approval: ${stats.reportsAwaitingApprovalCount}  |  Revalidations: ${stats.revalidationsToReviewCount}`,
     `• Approved Users: ${stats.approvedUsersCount}  |  Pending Users: ${stats.pendingUsersCount}`,
-    `• Denied / Removed Accounts: ${stats.curAccountsTotal} (Prev: ${stats.prevAccountsTotal}, ${stats.accountsTrend.text})`,
-    `• Denied / Removed Reports: ${stats.curReportsTotal} (Prev: ${stats.prevReportsTotal}, ${stats.reportsTrend.text})`,
+    `• Removed Accounts: ${stats.curAccountsTotal} (Prev: ${stats.prevAccountsTotal}, ${stats.accountsTrend.text})`,
+    `• Removed Reports: ${stats.curReportsTotal} (Prev: ${stats.prevReportsTotal}, ${stats.reportsTrend.text})`,
+    `• Total Removals: ${stats.curCombined} (Prev: ${stats.prevCombined}, ${stats.combinedTrend.text})`,
   ];
   for (const line of summaryLines) {
     doc.text(line, 44, y);
@@ -566,12 +567,12 @@ async function exportAnalyticsExcel(stats, auditLogs, toast) {
     return;
   }
   const workbook = new window.ExcelJS.Workbook();
-  workbook.creator = 'CommNEUcate Admin';
+  workbook.creator = 'CommNEUcate Administrator';
   workbook.created = new Date();
 
   const summarySheet = workbook.addWorksheet('Summary & Charts');
   summarySheet.columns = [{ width: 34 }, { width: 22 }, { width: 22 }, { width: 22 }];
-  summarySheet.addRow(['CommNEUcate Admin Reports & Analytics']).font = { bold: true, size: 14 };
+  summarySheet.addRow(['CommNEUcate Administrator Reports & Analytics']).font = { bold: true, size: 14 };
   summarySheet.addRow([`Period: ${stats.periodLabel}`, `Range: ${stats.rangeLabel}`, `Generated: ${new Date().toLocaleString()}`]);
   summarySheet.addRow([]);
   summarySheet.addRow(['Metric', 'Selected Period', 'Previous Period / Context', '% Change']).font = { bold: true };
@@ -579,8 +580,9 @@ async function exportAnalyticsExcel(stats, auditLogs, toast) {
   summarySheet.addRow(['Reports Approved', stats.reportsApprovedCount, `Awaiting: ${stats.reportsAwaitingApprovalCount}`, '-']);
   summarySheet.addRow(['Revalidations to Review', stats.revalidationsToReviewCount, 'Active queue', '-']);
   summarySheet.addRow(['Approved Users', stats.approvedUsersCount, `Pending: ${stats.pendingUsersCount}`, '-']);
-  summarySheet.addRow(['Denied / Removed Accounts', stats.curAccountsTotal, stats.prevAccountsTotal, stats.accountsTrend.text]);
-  summarySheet.addRow(['Denied / Removed Reports', stats.curReportsTotal, stats.prevReportsTotal, stats.reportsTrend.text]);
+  summarySheet.addRow(['Removed Accounts', stats.curAccountsTotal, stats.prevAccountsTotal, stats.accountsTrend.text]);
+  summarySheet.addRow(['Removed Reports', stats.curReportsTotal, stats.prevReportsTotal, stats.reportsTrend.text]);
+  summarySheet.addRow(['Total Removals', stats.curCombined, stats.prevCombined, stats.combinedTrend.text]);
   summarySheet.addRow([]);
 
   summarySheet.addRow(['Reports by Category', 'Count']).font = { bold: true };
@@ -604,14 +606,14 @@ async function exportAnalyticsExcel(stats, auditLogs, toast) {
     imageRow += 16;
   }
 
-  const accountsSheet = workbook.addWorksheet('Denied Accounts');
+  const accountsSheet = workbook.addWorksheet('Removed Accounts');
   accountsSheet.columns = [{ width: 28 }, { width: 18 }, { width: 42 }, { width: 24 }];
   accountsSheet.addRow(['Account', 'Action', 'Reason', 'Date']).font = { bold: true };
   for (const ev of stats.curAccountsList) {
     accountsSheet.addRow([ev.label, ev.action, ev.reason, ev.at.toLocaleString()]);
   }
 
-  const reportsSheet = workbook.addWorksheet('Denied Reports');
+  const reportsSheet = workbook.addWorksheet('Removed Reports');
   reportsSheet.columns = [{ width: 26 }, { width: 18 }, { width: 18 }, { width: 42 }, { width: 24 }];
   reportsSheet.addRow(['Item', 'Category', 'Action', 'Reason', 'Date']).font = { bold: true };
   for (const ev of stats.curReportsList) {
@@ -620,7 +622,7 @@ async function exportAnalyticsExcel(stats, auditLogs, toast) {
 
   const auditSheet = workbook.addWorksheet('Audit Logs');
   auditSheet.columns = [{ width: 24 }, { width: 18 }, { width: 26 }, { width: 42 }, { width: 24 }];
-  auditSheet.addRow(['Admin', 'Action', 'Target', 'Reason', 'Timestamp']).font = { bold: true };
+  auditSheet.addRow(['Administrator', 'Action', 'Target', 'Reason', 'Timestamp']).font = { bold: true };
   for (const log of (auditLogs || []).slice(0, 250)) {
     auditSheet.addRow([log.admin_email || log.admin_id, log.action, log.target_label || log.target_id, log.reason, new Date(log.created_at).toLocaleString()]);
   }
@@ -662,17 +664,17 @@ export function renderAnalyticsView({ container, data, toast }) {
 
     <div class="analytics-kpis">
       <article class="surface-card analytics-kpi">
-        <span class="kpi-label">Denied / Removed Accounts</span>
+        <span class="kpi-label">Removed Accounts</span>
         <strong>${stats.curAccountsTotal}</strong>
         <div class="kpi-foot">${trendPill(stats.accountsTrend)}<small>Prev: ${stats.prevAccountsTotal}</small></div>
       </article>
       <article class="surface-card analytics-kpi">
-        <span class="kpi-label">Denied / Removed Reports</span>
+        <span class="kpi-label">Removed Reports</span>
         <strong>${stats.curReportsTotal}</strong>
         <div class="kpi-foot">${trendPill(stats.reportsTrend)}<small>Prev: ${stats.prevReportsTotal}</small></div>
       </article>
       <article class="surface-card analytics-kpi">
-        <span class="kpi-label">Total Denials &amp; Removals</span>
+        <span class="kpi-label">Total Removals</span>
         <strong>${stats.curCombined}</strong>
         <div class="kpi-foot">${trendPill(stats.combinedTrend)}<small>Prev: ${stats.prevCombined}</small></div>
       </article>

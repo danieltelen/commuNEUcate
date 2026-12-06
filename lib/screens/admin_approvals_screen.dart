@@ -249,7 +249,7 @@ class _AdminApprovalsScreenState extends State<AdminApprovalsScreen> {
                   height: 200,
                   width: double.infinity,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) =>
+                  errorBuilder: (_, _, _) =>
                       const Icon(Icons.broken_image, size: 50),
                 ),
               ),
@@ -428,7 +428,7 @@ class _AdminApprovalsScreenState extends State<AdminApprovalsScreen> {
                                 ? Image.network(
                                     item['image_url'],
                                     fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => Icon(
+                                    errorBuilder: (_, _, _) => Icon(
                                       Icons.image,
                                       color: Theme.of(
                                         context,
@@ -492,7 +492,7 @@ class _AdminApprovalsScreenState extends State<AdminApprovalsScreen> {
                                 Icons.chat_bubble_outline,
                                 size: 18,
                               ),
-                              label: const Text('Message reporter'),
+                              label: const Text('Message founder'),
                               onPressed: () {
                                 final reporterId = item['reporter_id']
                                     ?.toString();
@@ -505,7 +505,7 @@ class _AdminApprovalsScreenState extends State<AdminApprovalsScreen> {
                                       itemId: item['id'].toString(),
                                       reporterId: reporterId,
                                       otherUserId: reporterId,
-                                      chatTitle: 'Message reporter',
+                                      chatTitle: 'Message founder',
                                     ),
                                   ),
                                 );

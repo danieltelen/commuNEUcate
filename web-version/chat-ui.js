@@ -34,7 +34,7 @@
     const messages = (data || []).filter(isConversationMessage);
     list.innerHTML = messages.length ? messages.map(message => {
       const mine = message.sender_id === currentUserId;
-      const label = mine ? 'You' : 'OSAS Admin';
+      const label = mine ? 'You' : 'OSAS Administrator';
       return `<article class="shared-chat-message${mine ? ' mine' : ''}"><small>${label} · ${formatDate(message.created_at)}</small><p>${escapeHtml(message.content)}</p></article>`;
     }).join('') : '<div class="shared-chat-empty">No messages yet. Send a message to start the conversation.</div>';
     list.scrollTop = list.scrollHeight;

@@ -49,7 +49,7 @@ async function verifyAndEnter(session) {
     await supabase.auth.signOut();
     $('#admin-login-message').textContent = data
       ? 'This account does not have active administrator access.'
-      : 'Admin profile not found. Ask an existing admin to grant access.';
+      : 'Administrator profile not found. Ask an existing administrator to grant access.';
     showPortal(false);
     return;
   }
@@ -184,7 +184,7 @@ async function renderView(view) {
     else if (view === 'messages') renderMessages(data.messages, data.profiles, data.reports);
   } catch (error) {
     console.error('Admin data load failed:', error);
-    content.innerHTML = `<div class="admin-empty">Could not load admin data.<br /><small>${esc(error.message)}</small></div>`;
+    content.innerHTML = `<div class="admin-empty">Could not load administrator data.<br /><small>${esc(error.message)}</small></div>`;
   }
 }
 
@@ -211,7 +211,7 @@ function renderDashboard({ profiles, activeReports, reviewQueue, claimRequests, 
   content.innerHTML = `
     <div class="admin-page-heading">
       <div>
-        <h1>Admin Dashboard</h1>
+        <h1>Administrator Dashboard</h1>
         <p>Review submissions, approve claims, moderate reports, and manage access for the NEU community.</p>
       </div>
       <button class="admin-secondary" data-goto="analytics">Open reports</button>
@@ -603,13 +603,13 @@ function bindReportActions(root) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'message-reporter-button';
-    button.textContent = 'Message reporter';
+    button.textContent = 'Message founder';
     button.addEventListener('click', () => openChatDialog({
       supabase,
       itemId: report.id,
       currentUserId: adminUser.id,
       peerUserId: report.reporter_id,
-      title: `Message ${report.item_name || 'reporter'}`,
+      title: `Message ${report.item_name || 'founder'}`,
       adminMode: true,
     }));
     actions.append(button);
@@ -630,7 +630,7 @@ function renderMessages(messages, profiles, reports) {
     return { ...thread, name: person?.full_name || person?.email || 'User', itemName: report?.item_name || `Report #${thread.itemId}` };
   });
   const content = $('#admin-content');
-  content.innerHTML = `<div class="admin-page-heading"><div><h1>Messages</h1><p>Reply to user questions about their reports.</p></div></div><div class="admin-message-list">${rows.length ? rows.map(thread => `<button type="button" class="admin-message-row" data-chat-report="${esc(thread.itemId)}" data-chat-user="${esc(thread.peerId)}"><span><strong>${esc(thread.name)} · ${esc(thread.itemName)}</strong><p>${esc(thread.last.content)}</p></span><small>${esc(new Date(thread.last.created_at).toLocaleString())}</small></button>`).join('') : '<div class="surface-card admin-empty">No report messages yet. Open a report and choose “Message reporter” to start a conversation.</div>'}</div>`;
+  content.innerHTML = `<div class="admin-page-heading"><div><h1>Messages</h1><p>Reply to user questions about their reports.</p></div></div><div class="admin-message-list">${rows.length ? rows.map(thread => `<button type="button" class="admin-message-row" data-chat-report="${esc(thread.itemId)}" data-chat-user="${esc(thread.peerId)}"><span><strong>${esc(thread.name)} · ${esc(thread.itemName)}</strong><p>${esc(thread.last.content)}</p></span><small>${esc(new Date(thread.last.created_at).toLocaleString())}</small></button>`).join('') : '<div class="surface-card admin-empty">No report messages yet. Open a report and choose “Message founder” to start a conversation.</div>'}</div>`;
   $$('[data-chat-report]', content).forEach(button => {
     const thread = rows.find(row => String(row.itemId) === button.dataset.chatReport && row.peerId === button.dataset.chatUser);
     button.addEventListener('click', () => openChatDialog({
@@ -796,7 +796,7 @@ function filterUsers(profiles) {
         <p>${esc(user.email || '')}</p>
         ${reasonLine}
       </div>
-      <span class="admin-user-role">${esc(user.role || 'user').toUpperCase()}</span>
+      <span class="admin-user-role">${esc(user.role === 'admin' ? 'administrator' : (user.role || 'user')).toUpperCase()}</span>
       ${isRemoved ? `
         <div class="admin-user-actions">
           <button type="button" class="restore-button" data-restore-user="${esc(user.id)}">Restore account</button>
@@ -831,10 +831,10 @@ async function updateUser(id, button) {
     openConfirmAction({
       kicker: isSuspend ? 'SUSPEND ACCOUNT' : 'DENY ACCOUNT',
       title: `${isSuspend ? 'Suspend' : 'Deny'} ${user.full_name || user.email}?`,
-      description: 'Provide a reason for restricting this account. It will be recorded in the admin audit log.',
+      description: 'Provide a reason for restricting this account. It will be recorded in the administrator audit log.',
       warning: isSuspend
         ? 'The user will be blocked from signing in or submitting reports/claims until restored.'
-        : 'This account will be marked denied and counted in Denial Analytics.',
+        : 'This account will be marked denied and counted in Analytics.',
       confirmLabel: isSuspend ? 'Confirm suspension' : 'Confirm denial',
       confirmTone: 'danger',
       onConfirm: async reason => {
@@ -971,10 +971,10 @@ function renderAuditLog(auditLogs) {
   content.innerHTML = `
     <div class="admin-page-heading">
       <div>
-        <h1>Admin Audit Log</h1>
-        <p>Immutable record of admin account removals, suspensions, report removals, and moderation decisions.</p>
+        <h1>Administrator Audit Log</h1>
+        <p>Immutable record of administrator account removals, suspensions, report removals, and moderation decisions.</p>
       </div>
-      <input class="user-search" id="audit-search" type="search" placeholder="Search admin, target, or reason" />
+      <input class="user-search" id="audit-search" type="search" placeholder="Search administrator, target, or reason" />
     </div>
     <div class="admin-filter-tabs" role="tablist" aria-label="Audit log filters">
       <button type="button" class="filter-tab${auditFilter === 'all' ? ' active' : ''}" data-atab="all">All (${auditLogs.length})</button>
@@ -1003,7 +1003,7 @@ function renderAuditLog(auditLogs) {
               <small class="audit-time">${esc(new Date(log.created_at).toLocaleString())}</small>
             </div>
             <p class="audit-reason">Reason: ${esc(log.reason)}</p>
-            <small class="audit-admin">Admin: ${esc(log.admin_email || log.admin_id)}</small>
+            <small class="audit-admin">Administrator: ${esc(log.admin_email || log.admin_id)}</small>
           </article>`;
         }).join('')
       : '<div class="surface-card admin-empty">No audit entries recorded yet.</div>';
@@ -1043,7 +1043,7 @@ $('#forgot-password').addEventListener('click', async event => {
   event.preventDefault();
   const email = String($('[name="email"]', '#admin-login-form').value || '').trim();
   const message = $('#admin-login-message');
-  if (!email) { message.textContent = 'Enter your admin email first.'; return; }
+  if (!email) { message.textContent = 'Enter your administrator email first.'; return; }
   message.textContent = '';
   const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/admin/` });
   message.textContent = error ? error.message : 'If this account exists, a password reset link has been sent.';
@@ -1078,7 +1078,7 @@ $('#admin-login-form').addEventListener('submit', async event => {
     password: String(form.get('password')),
   });
   button.disabled = false;
-  button.textContent = 'Sign in to Admin';
+  button.textContent = 'Sign in to Administrator';
   if (error) { message.textContent = error.message; return; }
   await verifyAndEnter(data.session);
 });
